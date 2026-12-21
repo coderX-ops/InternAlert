@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InternAlert | Scan History</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 35px;
+            background: #081426;
+            color: white;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #55aaff;
+        }
+
+        .subtitle {
+            color: #9aadc5;
+            margin-bottom: 30px;
+        }
+
+        .history-card {
+            background: #122640;
+            border: 1px solid #203b5b;
+            padding: 25px;
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 18px;
+            border-bottom: 1px solid #29405c;
+        }
+
+        th {
+            color: #9aadc5;
+        }
+
+        .high {
+            color: #ff7777;
+        }
+
+        .medium {
+            color: #ffd17d;
+        }
+
+        .low {
+            color: #50d6a0;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 25px;
+            padding: 12px 20px;
+            background: #2589ff;
+            color: white;
+            text-decoration: none;
+            border-radius: 7px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>InternAlert</h1>
+
+    <h2>Scan History</h2>
+
+    <p class="subtitle">
+        Review previously analyzed internship opportunities.
+    </p>
+
+    <div class="history-card">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Company</th>
+                    <th>Job Role</th>
+                    <th>Risk Score</th>
+                    <th>Risk Level</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for item in history %}
+
+                <tr>
+                    <td>{{ item.company }}</td>
+                    <td>{{ item.role }}</td>
+                    <td>{{ item.score }}/100</td>
+                    <td class="{{ item.level_class }}">
+                        {{ item.level }}
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="4">
+                        No scan history available yet.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <a href="/dashboard">Back to Dashboard</a>
+    <a href="/analyze">Scan New Internship</a>
+
+</div>
+
+</body>
+</html>

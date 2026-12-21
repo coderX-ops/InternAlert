@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analyze Internship | InternAlert</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #071426;
+            color: white;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #55c7ff;
+            margin-bottom: 12px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #b5c5d8;
+            margin-bottom: 30px;
+        }
+
+        .form-box {
+            background: #10243d;
+            padding: 30px;
+            border-radius: 14px;
+            border: 1px solid #294766;
+        }
+
+        label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #49617c;
+            border-radius: 7px;
+            background: #071426;
+            color: white;
+            outline: none;
+            font-size: 15px;
+        }
+
+        input:focus, textarea:focus {
+            border-color: #55c7ff;
+        }
+
+        textarea {
+            min-height: 130px;
+            resize: vertical;
+        }
+
+        input[type="file"] {
+            padding: 12px;
+        }
+
+        .note {
+            color: #a9bdd2;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 25px;
+            border: none;
+            border-radius: 8px;
+            background: #1598df;
+            color: white;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #087bbd;
+        }
+
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 22px;
+            color: #55c7ff;
+            text-decoration: none;
+        }
+
+        .error-message {
+            background: #3b1720;
+            color: #ff7777;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid #ff5555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Internship Risk Analyzer</h1>
+
+        <p class="subtitle">
+            Check an internship opportunity for common warning signs.
+        </p>
+
+        <div class="form-box">
+
+            <form action="/analyze" method="POST" enctype="multipart/form-data">
+
+                <!-- CSRF SECURITY TOKEN -->
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <!-- VALIDATION ERROR MESSAGE -->
+                {% if error %}
+                    <div class="error-message">
+                        {{ error }}
+                    </div>
+                {% endif %}
+
+                <!-- COMPANY NAME -->
+                <label>Company Name *</label>
+
+                <input
+                    type="text"
+                    name="company_name"
+                    placeholder="Enter company name"
+                    required
+                >
+
+                <!-- INTERNSHIP ROLE -->
+                <label>Internship Role *</label>
+
+                <input
+                    type="text"
+                    name="role"
+                    placeholder="Example: Python Developer Intern"
+                    required
+                >
+
+                <!-- COMPANY WEBSITE -->
+                <label>Company Website</label>
+
+                <input
+                    type="url"
+                    name="website"
+                    placeholder="https://example.com"
+                >
+
+                <!-- RECRUITER EMAIL -->
+                <label>Recruiter Email</label>
+
+                <input
+                    type="email"
+                    name="recruiter_email"
+                    placeholder="recruiter@company.com"
+                >
+
+                <!-- JOB DESCRIPTION -->
+                <label>Job Description *</label>
+
+                <textarea
+                    name="job_description"
+                    placeholder="Paste the complete internship or job description here..."
+                    required
+                ></textarea>
+
+                <!-- OFFER LETTER -->
+                <label>Upload Offer Letter (PDF)</label>
+
+                <input
+                    type="file"
+                    name="offer_letter"
+                    accept=".pdf,application/pdf"
+                >
+
+                <p class="note">
+                    Optional: Upload your internship offer letter in PDF format.
+                    The prototype checks for predefined suspicious phrases.
+                </p>
+
+                <!-- SUBMIT BUTTON -->
+                <button type="submit">
+                    Scan Internship
+                </button>
+
+            </form>
+
+        </div>
+
+        <a href="/dashboard" class="back-link">
+            ← Back to Dashboard
+        </a>
+
+    </div>
+
+</body>
+</html>

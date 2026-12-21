@@ -1,0 +1,367 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Scan Results | InternAlert</title>
+
+    <style>
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #071426;
+            color: white;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #55c7ff;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #a9bdd2;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: #10243d;
+            border: 1px solid #294766;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 22px;
+        }
+
+        h2 {
+            color: #55c7ff;
+            margin-bottom: 18px;
+            font-size: 21px;
+        }
+
+        h3 {
+            color: #55c7ff;
+            margin: 20px 0 12px;
+            font-size: 17px;
+        }
+
+        .score-box {
+            text-align: center;
+        }
+
+        .score {
+            font-size: 55px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .level {
+            display: inline-block;
+            padding: 10px 22px;
+            border-radius: 25px;
+            font-weight: bold;
+        }
+
+        .high {
+            background: #571e2a;
+            color: #ff7d8b;
+        }
+
+        .medium {
+            background: #594018;
+            color: #ffd36a;
+        }
+
+        .low {
+            background: #174b39;
+            color: #72e5ad;
+        }
+
+        .detail {
+            margin: 13px 0;
+            color: #d5e3f2;
+            overflow-wrap: anywhere;
+        }
+
+        .detail strong {
+            color: white;
+        }
+
+        ul {
+            padding-left: 22px;
+        }
+
+        li {
+            margin-bottom: 12px;
+            color: #ffd1d1;
+            line-height: 1.5;
+        }
+
+        .offer-warning li {
+            color: #ffd36a;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: #071426;
+            color: #dcecff;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 350px;
+            overflow-y: auto;
+            line-height: 1.5;
+        }
+
+        .notice {
+            color: #a9bdd2;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-top: 15px;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 13px 22px;
+            border-radius: 7px;
+            background: #1598df;
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            background: #087bbd;
+        }
+
+        .secondary {
+            background: #294766;
+        }
+
+        .secondary:hover {
+            background: #365b7d;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                padding: 18px;
+            }
+
+            .score {
+                font-size: 45px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>InternAlert</h1>
+
+        <p class="subtitle">
+            Your Internship Security Scan Results
+        </p>
+
+
+        <!-- RISK SCORE SECTION -->
+
+        <div class="card score-box">
+
+            <h2>Internship Risk Assessment</h2>
+
+            <div class="score">
+                {{ score }}/100
+            </div>
+
+            {% if level == "High Risk" %}
+
+                <span class="level high">
+                    {{ level }}
+                </span>
+
+            {% elif level == "Medium Risk" %}
+
+                <span class="level medium">
+                    {{ level }}
+                </span>
+
+            {% else %}
+
+                <span class="level low">
+                    {{ level }}
+                </span>
+
+            {% endif %}
+
+            <p class="notice">
+                A higher score indicates more warning signs detected
+                by the prototype's predefined checks.
+            </p>
+
+        </div>
+
+
+        <!-- COMPANY DETAILS SECTION -->
+
+        <div class="card">
+
+            <h2>Internship Details</h2>
+
+            <p class="detail">
+                <strong>Company Name:</strong>
+                {{ company }}
+            </p>
+
+            <p class="detail">
+                <strong>Internship Role:</strong>
+                {{ role }}
+            </p>
+
+            <p class="detail">
+                <strong>Company Website:</strong>
+                {{ website if website else "Not provided" }}
+            </p>
+
+            <p class="detail">
+                <strong>Recruiter Email:</strong>
+                {{ email if email else "Not provided" }}
+            </p>
+
+            <h3>Job Description</h3>
+
+            <p class="detail">
+                {{ description }}
+            </p>
+
+        </div>
+
+
+        <!-- RISK WARNINGS SECTION -->
+
+        <div class="card">
+
+            <h2>Detected Warning Signs</h2>
+
+            {% if reasons %}
+
+                <ul>
+                    {% for reason in reasons %}
+
+                        <li>{{ reason }}</li>
+
+                    {% endfor %}
+                </ul>
+
+            {% else %}
+
+                <p>No warning signs were detected.</p>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- OFFER LETTER ANALYSIS SECTION -->
+
+        {% if offer_warnings %}
+
+        <div class="card">
+
+            <h2>Offer Letter Analysis</h2>
+
+            <ul class="offer-warning">
+
+                {% for warning in offer_warnings %}
+
+                    <li>{{ warning }}</li>
+
+                {% endfor %}
+
+            </ul>
+
+            {% if offer_text %}
+
+                <h3>Extracted Offer Letter Text</h3>
+
+                <pre>{{ offer_text }}</pre>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+        <!-- SAFETY NOTICE -->
+
+        <div class="card">
+
+            <h2>Safety Reminder</h2>
+
+            <p class="detail">
+                Never pay registration fees, security deposits,
+                or processing charges to obtain an internship
+                without independently verifying the opportunity.
+            </p>
+
+            <p class="notice">
+                Important: InternAlert currently uses predefined
+                rule-based checks. A low-risk result does not
+                guarantee that an internship or company is genuine.
+                Always verify the recruiter and company independently.
+            </p>
+
+        </div>
+
+
+        <!-- NAVIGATION BUTTONS -->
+
+        <div class="buttons">
+
+            <a href="/analyze" class="btn">
+                Scan Another Internship
+            </a>
+
+            <a href="/dashboard" class="btn secondary">
+                Back to Dashboard
+            </a>
+
+            <a href="/" class="btn secondary">
+                Home
+            </a>
+
+        </div>
+
+    </div>
+
+</body>
+
+</html>

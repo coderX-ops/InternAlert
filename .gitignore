@@ -1,0 +1,42 @@
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded files and temporary files
+uploads/
+temp/
+*.tmp
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python testing files
+.pytest_cache/
+.coverage
+# Personal backups and temporary testing
+MEMBER_3_BACKUP/
+INTERNALERT_BACKUP/
+test_database.py
+
+# Uploaded PDF files
+*.pdf
+test_risk.py
