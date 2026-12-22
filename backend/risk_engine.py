@@ -21,29 +21,18 @@ def get_domain(value):
 
 
 def is_negated(description, phrase):
-    """
-    Detect whether a payment phrase is being denied.
-
-    Examples:
-    No registration fee required.
-    No security deposit.
-    Registration fee is not required.
-    We do not charge a registration fee.
-    """
 
     for match in re.finditer(re.escape(phrase), description):
 
         before = description[max(0, match.start() - 60):match.start()]
         after = description[match.end():match.end() + 60]
 
-        # Negative words appearing before the payment phrase
         negative_before = re.search(
             r"\b(?:no|without|never|not|don't|do not|doesn't|does not)\b"
             r"(?:\W+\w+){0,4}\W*$",
             before
         )
 
-        # Negative statements appearing after the payment phrase
         negative_after = re.search(
             r"^\W*(?:(?:is|are|will be|would be)\W+)?"
             r"(?:not|required|necessary|charged|applicable)\b",
@@ -56,12 +45,22 @@ def is_negated(description, phrase):
     return False
 
 
+def calculate_risk_level(score):
+
+    if score >= 70:
+        return "High Risk"
+
+    elif score >= 40:
+        return "Medium Risk"
+
+    return "Low Risk"
+
+
 def analyze_risk(company, role, website, email, description):
 
     score = 5
     reasons = []
 
-    # Convert inputs to lowercase
     company = (company or "").lower().strip()
     role = (role or "").lower().strip()
     website = (website or "").lower().strip()
@@ -90,9 +89,7 @@ def analyze_risk(company, role, website, email, description):
     ]
 
     if detected_payment:
-
         score += 40
-
         reasons.append(
             "Payment-related language detected. "
             "Legitimate internships generally should not require "
@@ -116,9 +113,7 @@ def analyze_risk(company, role, website, email, description):
     ]
 
     if detected_suspicious:
-
         score += 15
-
         reasons.append(
             "Unrealistic job promises detected. "
             "Verify selection and placement claims independently."
@@ -136,9 +131,7 @@ def analyze_risk(company, role, website, email, description):
     ]
 
     if detected_urgency:
-
         score += 10
-
         reasons.append(
             "Urgency-related language detected. "
             "Be careful of opportunities pressuring you to act quickly."
@@ -146,32 +139,19 @@ def analyze_risk(company, role, website, email, description):
 
     # 4. Website verification
     if not website:
-
         score += 10
+        reasons.append("Company website was not provided.")
 
-        reasons.append(
-            "Company website was not provided."
-        )
-
-    elif "example.com" in website:
-
+    elif "example.com" in website or ".example" in website:
         score += 10
-
-        reasons.append(
-            "A placeholder website address was provided."
-        )
+        reasons.append("A placeholder website address was provided.")
 
     # 5. Recruiter email verification
     if not email:
-
         score += 10
-
-        reasons.append(
-            "Recruiter email address was not provided."
-        )
+        reasons.append("Recruiter email address was not provided.")
 
     else:
-
         free_email_providers = [
             "gmail.com",
             "yahoo.com",
@@ -183,9 +163,7 @@ def analyze_risk(company, role, website, email, description):
         email_domain = get_domain(email)
 
         if email_domain in free_email_providers:
-
             score += 5
-
             reasons.append(
                 "Recruiter is using a free email provider. "
                 "Verify the recruiter's identity independently."
@@ -204,9 +182,7 @@ def analyze_risk(company, role, website, email, description):
             and not website_domain.endswith("." + email_domain)
             and not email_domain.endswith("." + website_domain)
         ):
-
             score += 15
-
             reasons.append(
                 "Recruiter email domain does not match "
                 "the company website."
@@ -214,28 +190,58 @@ def analyze_risk(company, role, website, email, description):
 
     # 7. Job description validation
     if not description:
-
         score += 10
-
-        reasons.append(
-            "Job description was not provided."
-        )
-
-    # Keep score between 1 and 100
-    score = max(1, min(score, 100))
-
-    # Determine risk level
-    if score >= 70:
-        level = "High Risk"
-
-    elif score >= 40:
-        level = "Medium Risk"
-
-    else:
-        level = "Low Risk"
+        reasons.append("Job description was not provided.")
 
     return {
-        "score": score,
-        "level": level,
+        "score": max(1, min(score, 100)),
+        "level": calculate_risk_level(max(1, min(score, 100))),
+        "reasons": reasons
+    }
+
+
+def adjust_risk_for_offer_mismatches(base_score, mismatches):
+
+    """
+    Increase risk score when uploaded offer letter details
+    do not match the information entered in the form.
+    """
+
+    score = base_score
+    reasons = []
+
+    mismatch_text = " ".join(
+        str(item).lower() for item in (mismatches or [])
+    )
+
+    # Company mismatch
+    if "company" in mismatch_text:
+        score += 30
+        reasons.append(
+            "Company mismatch: The company details in the uploaded "
+            "offer letter do not match the submitted company details."
+        )
+
+    # Job role mismatch
+    if "role" in mismatch_text or "job title" in mismatch_text:
+        score += 20
+        reasons.append(
+            "Job-role mismatch: The role in the uploaded offer letter "
+            "does not match the submitted job role."
+        )
+
+    # Job description mismatch
+    if "description" in mismatch_text:
+        score += 15
+        reasons.append(
+            "Job-description mismatch: The uploaded document "
+            "appears inconsistent with the submitted job description."
+        )
+
+    final_score = max(1, min(score, 100))
+
+    return {
+        "score": final_score,
+        "level": calculate_risk_level(final_score),
         "reasons": reasons
     }

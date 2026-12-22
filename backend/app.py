@@ -1,3 +1,4 @@
+
 import os
 import re
 from urllib.parse import urlparse
@@ -6,13 +7,18 @@ from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request
 from flask_wtf.csrf import CSRFProtect
 
-from risk_engine import analyze_risk
+from risk_engine import (
+    analyze_risk,
+    adjust_risk_for_offer_mismatches
+)
+
 from database import (
     init_db,
     save_scan,
     get_history,
     get_dashboard_stats
 )
+
 from offer_analyzer import analyze_offer_letter
 
 
@@ -26,35 +32,29 @@ app = Flask(
     static_folder="../static"
 )
 
-# IMPORTANT:
-# Replace this placeholder with your existing
-# generated secret key. Never share that key.
+app.config["SECRET_KEY"] = (
+    os.environ.get("SECRET_KEY")
+    or "internalert-local-development-key"
+)
 
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-
-# Upload and form limits
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["MAX_FORM_MEMORY_SIZE"] = 64 * 1024
 app.config["MAX_FORM_PARTS"] = 20
 
-# Enable CSRF protection
 csrf = CSRFProtect(app)
 
-# Initialize database
 init_db()
 
 
 # ==========================================
-# SECURITY HEADERS AND CACHE PROTECTION
+# SECURITY HEADERS
 # ==========================================
 
 @app.after_request
 def add_security_headers(response):
 
     response.headers["X-Content-Type-Options"] = "nosniff"
-
     response.headers["X-Frame-Options"] = "DENY"
-
     response.headers["X-XSS-Protection"] = "1; mode=block"
 
     response.headers["Referrer-Policy"] = (
@@ -65,7 +65,6 @@ def add_security_headers(response):
         "camera=(), microphone=(), geolocation=()"
     )
 
-    # Prevent browser caching
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
 
@@ -78,6 +77,7 @@ def add_security_headers(response):
 
 @app.route("/")
 def home():
+
     return render_template("index.html")
 
 
@@ -105,7 +105,6 @@ def analyze():
 
     if request.method == "POST":
 
-        # GET FORM DATA
         company = request.form.get(
             "company_name", ""
         ).strip()
@@ -126,7 +125,10 @@ def analyze():
             "job_description", ""
         ).strip()
 
+        # ======================================
         # REQUIRED FIELD VALIDATION
+        # ======================================
+
         required_fields = {
             "Company name": company,
             "Job role": role,
@@ -142,12 +144,18 @@ def analyze():
                     error=f"{field_name} is required."
                 ), 400
 
+        # ======================================
         # LENGTH VALIDATION
+        # ======================================
+
         if len(company) > 120 or len(role) > 120:
 
             return render_template(
                 "analyze.html",
-                error="Company name and job role must be under 120 characters."
+                error=(
+                    "Company name and job role "
+                    "must be under 120 characters."
+                )
             ), 400
 
         if len(website) > 300 or len(email) > 254:
@@ -164,7 +172,10 @@ def analyze():
                 error="Job description must be under 5000 characters."
             ), 400
 
+        # ======================================
         # EMAIL VALIDATION
+        # ======================================
+
         if email:
 
             email_pattern = (
@@ -178,7 +189,10 @@ def analyze():
                     error="Please enter a valid recruiter email address."
                 ), 400
 
+        # ======================================
         # WEBSITE VALIDATION
+        # ======================================
+
         if website:
 
             website_to_check = website
@@ -227,7 +241,10 @@ def analyze():
                     error="Please enter a valid company website."
                 ), 400
 
-        # RISK ANALYSIS
+        # ======================================
+        # INITIAL RISK ANALYSIS
+        # ======================================
+
         result = analyze_risk(
             company,
             role,
@@ -236,13 +253,27 @@ def analyze():
             description
         )
 
-        # PDF VARIABLES
+        # Store original score and reasons.
+        # These will be updated if PDF mismatches are detected.
+
+        final_score = result["score"]
+        final_level = result["level"]
+        final_reasons = list(result["reasons"])
+
+        # ======================================
+        # PDF ANALYSIS VARIABLES
+        # ======================================
+
         offer_warnings = []
         offer_text = ""
+        offer_mismatches = []
 
         uploaded_file = request.files.get("offer_letter")
 
-        # PDF VALIDATION AND ANALYSIS
+        # ======================================
+        # PDF VALIDATION AND CROSS-VERIFICATION
+        # ======================================
+
         if uploaded_file and uploaded_file.filename:
 
             safe_filename = secure_filename(
@@ -269,30 +300,67 @@ def analyze():
                 else:
 
                     offer_result = analyze_offer_letter(
-                        uploaded_file
+                        uploaded_file,
+                        company_name=company,
+                        role=role,
+                        description=description
                     )
 
                     if offer_result["success"]:
 
                         offer_warnings = offer_result["warnings"]
+
                         offer_text = offer_result["text"]
+
+                        offer_mismatches = offer_result.get(
+                            "mismatches", []
+                        )
+
+                        # ==================================
+                        # APPLY MISMATCH RISK ADJUSTMENT
+                        # ==================================
+
+                        if offer_mismatches:
+
+                            adjusted_result = (
+                                adjust_risk_for_offer_mismatches(
+                                    final_score,
+                                    offer_mismatches
+                                )
+                            )
+
+                            final_score = adjusted_result["score"]
+
+                            final_level = adjusted_result["level"]
+
+                            final_reasons.extend(
+                                adjusted_result["reasons"]
+                            )
 
                     else:
 
                         offer_warnings = offer_result["warnings"]
 
-        # SAVE SCAN
+        # ======================================
+        # SAVE FINAL SCAN RESULT
+        # ======================================
+
+        # Save the adjusted score, not the original score.
+
         save_scan(
             company,
             role,
             website,
             email,
             description,
-            result["score"],
-            result["level"]
+            final_score,
+            final_level
         )
 
+        # ======================================
         # DISPLAY RESULT
+        # ======================================
+
         return render_template(
             "result.html",
             company=company,
@@ -300,11 +368,12 @@ def analyze():
             website=website,
             email=email,
             description=description,
-            score=result["score"],
-            level=result["level"],
-            reasons=result["reasons"],
+            score=final_score,
+            level=final_level,
+            reasons=final_reasons,
             offer_warnings=offer_warnings,
-            offer_text=offer_text
+            offer_text=offer_text,
+            offer_mismatches=offer_mismatches
         )
 
     return render_template("analyze.html")
@@ -319,7 +388,10 @@ def file_too_large(error):
 
     return render_template(
         "analyze.html",
-        error="File is too large. Please upload a PDF smaller than 5 MB."
+        error=(
+            "File is too large. "
+            "Please upload a PDF smaller than 5 MB."
+        )
     ), 413
 
 
