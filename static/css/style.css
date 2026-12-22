@@ -14,18 +14,20 @@ html {
 }
 
 body {
-    background: #07111f;
-    color: white;
+    background: #ffffff;
+    color: #172b4d;
     font-family: Arial, sans-serif;
     overflow-x: hidden;
 }
 
 :root {
-    --blue: #1689e8;
-    --light-blue: #55b5ff;
-    --background: #07111f;
-    --card: #14243a;
-    --muted: #9aabc0;
+    --blue: #2563eb;
+    --light-blue: #3b82f6;
+    --background: #ffffff;
+    --card: #ffffff;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --light-bg: #f4f8ff;
 }
 
 
@@ -41,8 +43,10 @@ body {
     align-items: center;
     justify-content: space-between;
 
-    background: #091625;
-    border-bottom: 1px solid #1c2c40;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+
+    box-shadow: 0 3px 15px rgba(15, 23, 42, 0.04);
 
     position: sticky;
     top: 0;
@@ -53,6 +57,7 @@ body {
     font-size: 24px;
     font-weight: bold;
     letter-spacing: 1px;
+    color: #173b70;
 }
 
 .logo span {
@@ -65,19 +70,20 @@ body {
 }
 
 .navbar nav a {
-    color: #c5d4e4;
+    color: #334155;
     text-decoration: none;
     font-size: 14px;
+    font-weight: 600;
     transition: 0.3s;
 }
 
 .navbar nav a:hover {
-    color: var(--light-blue);
+    color: var(--blue);
 }
 
 .nav-button {
-    background: #142d4a;
-    border: 1px solid #2876b5;
+    background: var(--blue);
+    border: 1px solid var(--blue);
 
     color: white;
     text-decoration: none;
@@ -85,11 +91,12 @@ body {
     padding: 12px 22px;
     border-radius: 8px;
 
+    font-weight: bold;
     transition: 0.3s;
 }
 
 .nav-button:hover {
-    background: var(--blue);
+    background: #1d4ed8;
 }
 
 
@@ -110,16 +117,17 @@ body {
     background:
         radial-gradient(
             circle at 80% 50%,
-            rgba(22, 137, 232, 0.15),
+            rgba(59, 130, 246, 0.10),
             transparent 40%
-        );
+        ),
+        #ffffff;
 }
 
 .tagline {
     display: inline-block;
 
-    background: #102b47;
-    color: var(--light-blue);
+    background: #eaf2ff;
+    color: #2563eb;
 
     padding: 10px 16px;
     border-radius: 30px;
@@ -134,11 +142,12 @@ body {
     font-size: clamp(40px, 5vw, 65px);
     line-height: 1.2;
     letter-spacing: -2px;
+    color: #173b70;
 }
 
 .hero h1 span {
     display: block;
-    color: var(--light-blue);
+    color: var(--blue);
 }
 
 .description {
@@ -167,9 +176,9 @@ body {
 }
 
 .main-button:hover {
-    background: #0871c7;
+    background: #1d4ed8;
     transform: translateY(-4px);
-    box-shadow: 0 10px 25px #1689e844;
+    box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
 }
 
 
@@ -180,18 +189,18 @@ body {
 .hero-card {
     background: linear-gradient(
         145deg,
-        #162e4b,
-        #0d1a2b
+        #ffffff,
+        #f0f6ff
     );
 
-    border: 1px solid #284562;
+    border: 1px solid #dbeafe;
     border-radius: 18px;
 
     padding: 35px;
 
     text-align: center;
 
-    box-shadow: 0 25px 60px #00000055;
+    box-shadow: 0 15px 45px rgba(30, 64, 175, 0.10);
 
     animation: float 4s ease-in-out infinite;
 }
@@ -199,6 +208,7 @@ body {
 .hero-card h3 {
     font-size: 17px;
     letter-spacing: 1px;
+    color: #173b70;
 }
 
 .hero-card > p {
@@ -210,7 +220,7 @@ body {
 .score {
     font-size: 65px;
     font-weight: bold;
-    color: #ff7070;
+    color: #ef4444;
 
     margin: 35px 0 15px;
 }
@@ -221,7 +231,7 @@ body {
 }
 
 .risk {
-    color: #ff7070;
+    color: #dc2626;
     font-size: 21px;
 }
 
@@ -243,11 +253,12 @@ body {
 .features {
     padding: 100px 8%;
     text-align: center;
-    background: #091625;
+    background: #f4f8ff;
 }
 
 .features h2 {
     font-size: 38px;
+    color: #173b70;
 }
 
 .features > p {
@@ -265,11 +276,13 @@ body {
 }
 
 .feature-box {
-    background: var(--card);
-    border: 1px solid #243e5a;
+    background: #ffffff;
+    border: 1px solid var(--border);
 
     padding: 35px 25px;
     border-radius: 13px;
+
+    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.04);
 
     transition: 0.3s;
 }
@@ -277,11 +290,11 @@ body {
 .feature-box:hover {
     transform: translateY(-8px);
     border-color: var(--blue);
-    box-shadow: 0 12px 30px #00000033;
+    box-shadow: 0 12px 30px rgba(37, 99, 235, 0.10);
 }
 
 .feature-box h3 {
-    color: var(--light-blue);
+    color: var(--blue);
     font-size: 18px;
     margin-bottom: 18px;
 }
@@ -300,11 +313,13 @@ body {
 .about {
     padding: 100px 12%;
     text-align: center;
+    background: #ffffff;
 }
 
 .about h2 {
     font-size: 36px;
     margin-bottom: 25px;
+    color: #173b70;
 }
 
 .about p {
@@ -322,8 +337,8 @@ body {
 ================================= */
 
 footer {
-    background: #091625;
-    border-top: 1px solid #1c2c40;
+    background: #f4f8ff;
+    border-top: 1px solid var(--border);
 
     padding: 45px 20px;
     text-align: center;
@@ -332,10 +347,11 @@ footer {
 footer h3 {
     font-size: 23px;
     letter-spacing: 1px;
+    color: #173b70;
 }
 
 footer h3 span {
-    color: var(--light-blue);
+    color: var(--blue);
 }
 
 footer p {
@@ -407,14 +423,15 @@ footer p {
     }
 }
 
+
 /* =====================================
-   INTERNALERT DASHBOARD DESIGN
+   9. INTERNALERT DASHBOARD DESIGN
 ===================================== */
 
 .dashboard-layout {
     display: flex;
     min-height: 100vh;
-    background: #07111f;
+    background: #f8fafc;
 }
 
 
@@ -424,8 +441,8 @@ footer p {
     width: 255px;
     min-height: 100vh;
 
-    background: #091625;
-    border-right: 1px solid #1c3047;
+    background: #ffffff;
+    border-right: 1px solid var(--border);
 
     padding: 35px 22px;
 
@@ -444,7 +461,7 @@ footer p {
 }
 
 .sidebar .menu-title {
-    color: #71869f;
+    color: #94a3b8;
     font-size: 11px;
     letter-spacing: 2px;
     margin-bottom: 20px;
@@ -453,7 +470,7 @@ footer p {
 .side-link {
     display: block;
 
-    color: #a9bad0;
+    color: #475569;
     text-decoration: none;
 
     padding: 15px;
@@ -467,25 +484,25 @@ footer p {
 
 .side-link:hover,
 .side-link.active {
-    background: #123253;
-    color: #55b5ff;
-    border-left: 3px solid #1689e8;
+    background: #eaf2ff;
+    color: #2563eb;
+    border-left: 3px solid #2563eb;
 }
 
 .sidebar-bottom {
     margin-top: auto;
     padding-top: 25px;
-    border-top: 1px solid #1c3047;
+    border-top: 1px solid var(--border);
 }
 
 .sidebar-bottom p {
-    color: white;
+    color: #173b70;
     font-size: 14px;
     margin-bottom: 8px;
 }
 
 .sidebar-bottom small {
-    color: #71869f;
+    color: #94a3b8;
 }
 
 
@@ -510,10 +527,11 @@ footer p {
 
 .dashboard-header h2 {
     font-size: 25px;
+    color: #173b70;
 }
 
 .dashboard-header p {
-    color: #91a4ba;
+    color: #64748b;
     font-size: 13px;
     margin-top: 8px;
 }
@@ -522,7 +540,7 @@ footer p {
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #d8e7f7;
+    color: #334155;
     font-size: 14px;
 }
 
@@ -534,9 +552,10 @@ footer p {
     align-items: center;
     justify-content: center;
 
-    background: #1689e8;
+    background: var(--blue);
     border-radius: 50%;
 
+    color: white;
     font-weight: bold;
 }
 
@@ -546,11 +565,11 @@ footer p {
 .welcome-section {
     background: linear-gradient(
         110deg,
-        #12365b,
-        #0c1c30
+        #eaf2ff,
+        #f8fbff
     );
 
-    border: 1px solid #28517a;
+    border: 1px solid #dbeafe;
     border-radius: 16px;
 
     padding: 40px;
@@ -561,14 +580,15 @@ footer p {
     font-size: 38px;
     line-height: 1.3;
     margin: 15px 0;
+    color: #173b70;
 }
 
 .welcome-section h1 span {
-    color: #55b5ff;
+    color: var(--blue);
 }
 
 .welcome-section p:not(.tagline) {
-    color: #a9bad0;
+    color: #475569;
     line-height: 1.8;
     margin-bottom: 25px;
     font-size: 14px;
@@ -587,35 +607,37 @@ footer p {
 }
 
 .stat-card {
-    background: #12243a;
+    background: #ffffff;
 
-    border: 1px solid #253e5b;
+    border: 1px solid var(--border);
     border-radius: 12px;
 
     padding: 25px 20px;
+
+    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.04);
 
     transition: 0.3s;
 }
 
 .stat-card:hover {
     transform: translateY(-5px);
-    border-color: #1689e8;
+    border-color: var(--blue);
 }
 
 .stat-card p {
-    color: #a9bad0;
+    color: #64748b;
     font-size: 12px;
     min-height: 30px;
 }
 
 .stat-card h2 {
     font-size: 32px;
-    color: #55b5ff;
+    color: var(--blue);
     margin: 12px 0;
 }
 
 .stat-card small {
-    color: #71869f;
+    color: #94a3b8;
     font-size: 11px;
 }
 
@@ -623,13 +645,15 @@ footer p {
 /* RECENT SCANS */
 
 .recent-section {
-    background: #0d1c2e;
+    background: #ffffff;
 
-    border: 1px solid #243c56;
+    border: 1px solid var(--border);
     border-radius: 14px;
 
     padding: 30px;
     margin-bottom: 30px;
+
+    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.04);
 }
 
 .section-heading {
@@ -640,16 +664,17 @@ footer p {
 
 .section-heading h2 {
     font-size: 21px;
+    color: #173b70;
 }
 
 .section-heading p {
-    color: #91a4ba;
+    color: #64748b;
     font-size: 12px;
     margin-top: 10px;
 }
 
 .section-heading a {
-    color: #55b5ff;
+    color: var(--blue);
     text-decoration: none;
     font-size: 13px;
 }
@@ -664,16 +689,17 @@ footer p {
 
 .empty-icon {
     font-size: 55px;
-    color: #55b5ff;
+    color: var(--blue);
     margin-bottom: 15px;
 }
 
 .empty-state h3 {
     margin-bottom: 12px;
+    color: #173b70;
 }
 
 .empty-state p {
-    color: #91a4ba;
+    color: #64748b;
     font-size: 13px;
     margin-bottom: 25px;
 }
@@ -682,28 +708,28 @@ footer p {
 /* SECURITY TIP */
 
 .security-tip {
-    background: #102a36;
+    background: #eff6ff;
 
-    border: 1px solid #236174;
+    border: 1px solid #bfdbfe;
     border-radius: 12px;
 
     padding: 25px;
 }
 
 .security-tip h3 {
-    color: #55c7dc;
+    color: #1d4ed8;
     margin-bottom: 12px;
     font-size: 17px;
 }
 
 .security-tip p {
-    color: #a9bdc9;
+    color: #475569;
     font-size: 13px;
     line-height: 1.8;
 }
 
 
-/* RESPONSIVE DESIGN */
+/* DASHBOARD RESPONSIVE DESIGN */
 
 @media (max-width: 1100px) {
 
@@ -771,38 +797,42 @@ footer p {
     }
 }
 
+
 /* =================================
-   INTERN ALERT - AI SCANNER DESIGN
+   10. AI SCANNER DESIGN
 ================================= */
 
 .scanner-container {
     max-width: 750px;
     margin: 60px auto;
     padding: 40px;
-    background: #101f35;
-    border: 1px solid #263f5e;
+
+    background: #ffffff;
+
+    border: 1px solid var(--border);
     border-radius: 18px;
-    box-shadow: 0 15px 45px rgba(0,0,0,0.3);
+
+    box-shadow: 0 15px 45px rgba(30, 64, 175, 0.08);
 }
 
 .scanner-container h1 {
     font-size: 30px;
-    color: white;
+    color: #173b70;
     margin-bottom: 25px;
 }
 
 .scanner-container h1 span {
-    color: #42a5ff;
+    color: var(--blue);
 }
 
 .scanner-container h2 {
     font-size: 28px;
-    color: white;
+    color: #173b70;
     margin-bottom: 10px;
 }
 
 .scanner-container p {
-    color: #a9bdd5;
+    color: #64748b;
     margin-bottom: 25px;
 }
 
@@ -813,7 +843,7 @@ footer p {
 }
 
 .scanner-container label {
-    color: #dceaff;
+    color: #334155;
     font-weight: 600;
     margin-top: 10px;
 }
@@ -822,18 +852,24 @@ footer p {
 .scanner-container textarea {
     width: 100%;
     padding: 13px;
-    background: #0a1728;
-    border: 1px solid #304966;
+
+    background: #f8fafc;
+
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
-    color: white;
+
+    color: #172b4d;
     font-size: 14px;
+
     box-sizing: border-box;
 }
 
 .scanner-container input:focus,
 .scanner-container textarea:focus {
     outline: none;
-    border-color: #299cff;
+    border-color: #2563eb;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
 }
 
 .scanner-container input[type="file"] {
@@ -843,18 +879,22 @@ footer p {
 .scanner-container button {
     padding: 15px;
     margin-top: 20px;
-    background: #1689ed;
+
+    background: #2563eb;
     color: white;
+
     border: none;
     border-radius: 8px;
+
     font-size: 16px;
     font-weight: bold;
+
     cursor: pointer;
     transition: 0.3s;
 }
 
 .scanner-container button:hover {
-    background: #0873d0;
+    background: #1d4ed8;
     transform: translateY(-2px);
 }
 
@@ -862,17 +902,25 @@ footer p {
     text-align: center;
     margin-top: 25px;
     font-size: 13px;
+    color: #64748b;
 }
 
 .scanner-container .success-message {
-    background: #123d35;
-    color: #72e5b3;
+    background: #ecfdf5;
+    color: #047857;
+
+    border: 1px solid #a7f3d0;
+
     padding: 15px;
     border-radius: 8px;
     margin-bottom: 20px;
 }
 
+
+/* SCANNER RESPONSIVE DESIGN */
+
 @media (max-width: 600px) {
+
     .scanner-container {
         margin: 20px;
         padding: 22px;
