@@ -1,0 +1,443 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InternAlert | Admin Management</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f3f6fb;
+            color: #1e293b;
+        }
+
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            background: #081426;
+            color: white;
+            padding: 30px 20px;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 23px;
+            font-weight: bold;
+            margin-bottom: 40px;
+        }
+
+        .logo span {
+            color: #2998ff;
+        }
+
+        .sidebar a {
+            display: block;
+            color: #cbd5e1;
+            text-decoration: none;
+            padding: 13px 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: #17365e;
+            color: white;
+        }
+
+        .main {
+            flex: 1;
+            padding: 35px;
+            min-width: 0;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .topbar h1 {
+            font-size: 27px;
+            color: #0f172a;
+        }
+
+        .admin-info {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 13px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            margin-bottom: 25px;
+        }
+
+        .card h2 {
+            font-size: 19px;
+            margin-bottom: 20px;
+            color: #0f172a;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .field label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #dbe2ea;
+            border-radius: 7px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .field input:focus {
+            border-color: #1689e8;
+        }
+
+        .btn {
+            border: none;
+            padding: 11px 17px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .btn-primary {
+            background: #1689e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0874cb;
+        }
+
+        .btn-danger {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .btn-success {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .submit-row {
+            margin-top: 20px;
+        }
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 15px 12px;
+            border-bottom: 1px solid #edf0f5;
+            font-size: 14px;
+        }
+
+        th {
+            color: #64748b;
+            background: #f8fafc;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .active-status {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .inactive-status {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .message {
+            padding: 13px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            background: #e0f2fe;
+            color: #075985;
+            font-size: 14px;
+        }
+
+        .action-form {
+            display: inline;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 25px;
+            color: #64748b;
+        }
+
+        .hint {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 800px) {
+            .layout {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            .main {
+                padding: 20px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <aside class="sidebar">
+        <div class="logo">Intern<span>Alert</span></div>
+
+        <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('admin_management') }}" class="active">
+            Admin Management
+        </a>
+        <a href="{{ url_for('history') }}">All Scan History</a>
+        <a href="{{ url_for('home') }}">Home</a>
+    </aside>
+
+    <main class="main">
+
+        <div class="topbar">
+            <h1>Admin Management</h1>
+            <div class="admin-info">
+                Logged in as: {{ session.get('email', 'Admin') }}
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% for message in messages %}
+                <div class="message">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <section class="card">
+            <h2>Create New Admin</h2>
+
+            <form method="POST" action="{{ url_for('admin_management') }}">
+                <input type="hidden" name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <div class="form-grid">
+
+                    <div class="field">
+                        <label for="email">Admin Email</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="admin@example.com"
+                            maxlength="254"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Create a strong password"
+                            minlength="8"
+                            maxlength="128"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="confirm_password">Confirm Password</label>
+                        <input
+                            type="password"
+                            id="confirm_password"
+                            name="confirm_password"
+                            placeholder="Enter password again"
+                            minlength="8"
+                            maxlength="128"
+                            required
+                        >
+                    </div>
+
+                </div>
+
+                <p class="hint">
+                    New admin accounts are created separately from student
+                    registration. Use a strong password containing letters
+                    and numbers.
+                </p>
+
+                <div class="submit-row">
+                    <button type="submit" class="btn btn-primary">
+                        Create Admin Account
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Existing Admin Accounts</h2>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Admin Email</th>
+                            <th>Created At</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for admin in admins %}
+                        <tr>
+                            <td>{{ admin.email }}</td>
+
+                            <td>
+                                {{ admin.created_at or 'Not available' }}
+                            </td>
+
+                            <td>
+                                {% if admin.is_active %}
+                                    <span class="status active-status">
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="status inactive-status">
+                                        Inactive
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if admin.id == session.get('user_id') %}
+                                    <span class="hint">Current account</span>
+
+                                {% elif admin.is_active %}
+                                    <form
+                                        class="action-form"
+                                        method="POST"
+                                        action="{{ url_for('update_admin_status', admin_id=admin.id) }}"
+                                    >
+                                        <input type="hidden"
+                                               name="csrf_token"
+                                               value="{{ csrf_token() }}">
+                                        <input type="hidden"
+                                               name="action"
+                                               value="deactivate">
+
+                                        <button type="submit"
+                                                class="btn btn-danger">
+                                            Deactivate
+                                        </button>
+                                    </form>
+
+                                {% else %}
+                                    <form
+                                        class="action-form"
+                                        method="POST"
+                                        action="{{ url_for('update_admin_status', admin_id=admin.id) }}"
+                                    >
+                                        <input type="hidden"
+                                               name="csrf_token"
+                                               value="{{ csrf_token() }}">
+                                        <input type="hidden"
+                                               name="action"
+                                               value="activate">
+
+                                        <button type="submit"
+                                                class="btn btn-success">
+                                            Activate
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="empty">
+                                No admin accounts found.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <form method="POST" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger">
+                Logout
+            </button>
+        </form>
+
+    </main>
+</div>
+
+</body>
+</html>

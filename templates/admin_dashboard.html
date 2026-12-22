@@ -1,0 +1,343 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InternAlert | Admin Dashboard</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f8fc;
+            color: #172b4d;
+        }
+
+        .sidebar {
+            width: 240px;
+            min-height: 100vh;
+            position: fixed;
+            background: #0b1f3a;
+            padding: 30px 20px;
+            color: white;
+        }
+
+        .logo {
+            font-size: 25px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .admin-label {
+            color: #93c5fd;
+            font-size: 12px;
+            margin-bottom: 40px;
+        }
+
+        .sidebar a {
+            display: block;
+            color: #cbd5e1;
+            text-decoration: none;
+            padding: 14px;
+            margin-bottom: 10px;
+            border-radius: 7px;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: #1677d2;
+            color: white;
+        }
+
+        .main {
+            margin-left: 240px;
+            padding: 35px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #0b1f3a;
+            font-size: 29px;
+        }
+
+        .user-info {
+            color: #64748b;
+            font-size: 13px;
+            text-align: right;
+        }
+
+        .user-info strong {
+            display: block;
+            color: #174b83;
+            margin-bottom: 5px;
+        }
+
+        .logout-btn {
+            margin-top: 8px;
+            background: #fee2e2;
+            color: #b91c1c;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 7px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: #fecaca;
+        }
+
+        .welcome {
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card,
+        .content-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #e2eaf3;
+            box-shadow: 0 4px 15px rgba(15, 42, 77, 0.05);
+        }
+
+        .stat-card h3 {
+            color: #64748b;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .stat-card p {
+            font-size: 30px;
+            font-weight: bold;
+            color: #0b1f3a;
+        }
+
+        .high {
+            color: #dc2626 !important;
+        }
+
+        .low {
+            color: #16a34a !important;
+        }
+
+        .content-card {
+            margin-bottom: 25px;
+            overflow-x: auto;
+        }
+
+        .content-card h2 {
+            color: #0b1f3a;
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 550px;
+        }
+
+        th {
+            background: #eaf3ff;
+            color: #174b83;
+            text-align: left;
+            padding: 14px;
+            font-size: 13px;
+        }
+
+        td {
+            padding: 15px 14px;
+            border-bottom: 1px solid #edf1f6;
+            font-size: 14px;
+        }
+
+        tr:hover td {
+            background: #f8fbff;
+        }
+
+        .high-text {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .medium-text {
+            color: #d97706;
+            font-weight: bold;
+        }
+
+        .low-text {
+            color: #16a34a;
+            font-weight: bold;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #64748b;
+            padding: 25px;
+        }
+
+        @media (max-width: 800px) {
+            .sidebar {
+                width: 190px;
+            }
+
+            .main {
+                margin-left: 190px;
+            }
+
+            .stats {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .sidebar {
+                position: relative;
+                width: 100%;
+                min-height: auto;
+            }
+
+            .main {
+                margin-left: 0;
+                padding: 20px;
+            }
+
+            .stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="logo">InternAlert</div>
+        <div class="admin-label">ADMIN CONTROL PANEL</div>
+
+        <a href="{{ url_for('admin_dashboard') }}" class="active">
+            Dashboard
+        </a>
+
+        <a href="{{ url_for('user_management') }}">
+            User Management
+        </a>
+
+        <a href="{{ url_for('admin_management') }}">
+            Admin Management
+        </a>
+
+        <a href="{{ url_for('history') }}">
+            All Scan History
+        </a>
+
+        <a href="{{ url_for('home') }}">
+            Home
+        </a>
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+            <h1>Admin Dashboard</h1>
+
+            <div class="user-info">
+                <strong>{{ session.get('email', 'Administrator') }}</strong>
+                Administrator Account
+
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <input type="hidden" name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <button type="submit" class="logout-btn">
+                        Logout
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <p class="welcome">
+            Monitor internship scans and review platform activity.
+        </p>
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <h3>Total Platform Scans</h3>
+                <p>{{ stats.total_scans }}</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>High Risk Scans</h3>
+                <p class="high">{{ stats.high_risk }}</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Low Risk Scans</h3>
+                <p class="low">{{ stats.low_risk }}</p>
+            </div>
+
+        </section>
+
+        <section class="content-card">
+
+            <h2>Latest Platform Scans</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Company</th>
+                        <th>Job Role</th>
+                        <th>Risk Score</th>
+                        <th>Risk Level</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in recent_scans %}
+                    <tr>
+                        <td>{{ item.company }}</td>
+                        <td>{{ item.role }}</td>
+                        <td>{{ item.score }}/100</td>
+                        <td class="{{ item.level_class }}-text">
+                            {{ item.level }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="empty-state">
+                            No scans have been submitted yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

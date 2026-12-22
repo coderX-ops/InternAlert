@@ -5,6 +5,14 @@ from pypdf import PdfReader
 
 
 # ==========================================
+# PDF SECURITY LIMITS
+# ==========================================
+
+MAX_PDF_PAGES = 20
+MAX_EXTRACTED_TEXT_BYTES = 1_000_000
+
+
+# ==========================================
 # TEXT NORMALIZATION
 # ==========================================
 
@@ -63,6 +71,19 @@ def matches_in_document(value, document):
 
 
 # ==========================================
+# ERROR RESPONSE
+# ==========================================
+
+def error_response(message):
+    return {
+        "success": False,
+        "text": "",
+        "warnings": [message],
+        "mismatches": []
+    }
+
+
+# ==========================================
 # OFFER LETTER ANALYZER
 # ==========================================
 
@@ -79,37 +100,59 @@ def analyze_offer_letter(
 
     try:
 
-        # 1. Extract PDF text
+        # 1. Read PDF safely
 
-        reader = PdfReader(file)
+        reader = PdfReader(file, strict=False)
+
+        # 2. Reject encrypted PDFs
 
         if reader.is_encrypted:
-            raise ValueError("Encrypted PDF cannot be analyzed.")
+            return error_response(
+                "This PDF is password-protected or encrypted. "
+                "Please upload an accessible PDF."
+            )
+
+        # 3. Check page limit
+
+        page_count = len(reader.pages)
+
+        if page_count > MAX_PDF_PAGES:
+            return error_response(
+                f"PDF exceeds the maximum limit of "
+                f"{MAX_PDF_PAGES} pages. Please upload a shorter document."
+            )
+
+        # 4. Extract text with size limit
+
+        extracted_parts = []
+        extracted_bytes = 0
 
         for page in reader.pages:
 
-            page_text = page.extract_text()
+            page_text = page.extract_text() or ""
 
-            if page_text:
-                extracted_text += page_text + "\n"
+            page_bytes = len(page_text.encode("utf-8"))
+
+            if extracted_bytes + page_bytes > MAX_EXTRACTED_TEXT_BYTES:
+                return error_response(
+                    "The extracted PDF text exceeds the maximum "
+                    "allowed size of 1 MB. Please upload a smaller document."
+                )
+
+            extracted_parts.append(page_text)
+            extracted_bytes += page_bytes
+
+        extracted_text = "\n".join(extracted_parts)
 
         if not extracted_text.strip():
-
-            return {
-                "success": False,
-                "text": "",
-                "warnings": [
-                    "No readable text was found in the PDF. "
-                    "The document may be scanned or image-based."
-                ],
-                "mismatches": []
-            }
+            return error_response(
+                "No readable text was found in the PDF. "
+                "The document may be scanned or image-based."
+            )
 
         text = normalize_text(extracted_text)
 
-        # ======================================
-        # 2. PAYMENT FRAUD DETECTION
-        # ======================================
+        # 5. Payment detection
 
         payment_keywords = [
             "registration fee",
@@ -129,16 +172,12 @@ def analyze_offer_letter(
         ]
 
         for keyword in payment_keywords:
-
             if normalize_text(keyword) in text:
-
                 warnings.append(
                     f"Payment warning detected: '{keyword}'"
                 )
 
-        # ======================================
-        # 3. SUSPICIOUS SELECTION PROMISES
-        # ======================================
+        # 6. Suspicious selection promises
 
         suspicious_keywords = [
             "guaranteed placement",
@@ -156,16 +195,12 @@ def analyze_offer_letter(
         ]
 
         for keyword in suspicious_keywords:
-
             if normalize_text(keyword) in text:
-
                 warnings.append(
                     f"Suspicious promise detected: '{keyword}'"
                 )
 
-        # ======================================
-        # 4. URGENCY DETECTION
-        # ======================================
+        # 7. Urgency detection
 
         urgency_keywords = [
             "limited seats",
@@ -181,16 +216,12 @@ def analyze_offer_letter(
         ]
 
         for keyword in urgency_keywords:
-
             if normalize_text(keyword) in text:
-
                 warnings.append(
                     f"Urgency warning detected: '{keyword}'"
                 )
 
-        # ======================================
-        # 5. PERSONAL INFORMATION REQUESTS
-        # ======================================
+        # 8. Personal information requests
 
         sensitive_keywords = [
             "aadhaar card",
@@ -206,73 +237,47 @@ def analyze_offer_letter(
         ]
 
         for keyword in sensitive_keywords:
-
             if normalize_text(keyword) in text:
-
                 warnings.append(
-                    f"Sensitive information request detected: "
-                    f"'{keyword}'"
+                    f"Sensitive information request detected: '{keyword}'"
                 )
 
-        # ======================================
-        # 6. COMPANY NAME CROSS-VERIFICATION
-        # ======================================
+        # 9. Company name cross-verification
 
         if company_name:
-
-            if not matches_in_document(
-                company_name,
-                extracted_text
-            ):
-
+            if not matches_in_document(company_name, extracted_text):
                 mismatches.append(
                     "Company name mismatch: The company name "
                     "entered in the form could not be found "
                     "in the uploaded offer letter."
                 )
 
-        # ======================================
-        # 7. JOB ROLE CROSS-VERIFICATION
-        # ======================================
+        # 10. Job role cross-verification
 
         if role:
-
-            if not matches_in_document(
-                role,
-                extracted_text
-            ):
-
+            if not matches_in_document(role, extracted_text):
                 mismatches.append(
                     "Job role mismatch: The job role entered "
                     "in the form could not be found in the "
                     "uploaded offer letter."
                 )
 
-        # ======================================
-        # 8. JOB DESCRIPTION CROSS-VERIFICATION
-        # ======================================
+        # 11. Job description cross-verification
 
         if description and extracted_text:
 
             description_words = important_words(description)
-
             document_words = important_words(extracted_text)
 
             if description_words:
 
-                common_words = (
-                    description_words & document_words
-                )
+                common_words = description_words & document_words
 
                 coverage = (
                     len(common_words) / len(description_words)
                 )
 
-                # Only flag very low overlap.
-                # This is a basic text comparison, not semantic AI.
-
                 if len(description_words) >= 8 and coverage < 0.10:
-
                     mismatches.append(
                         "Job description inconsistency: Very few "
                         "important words from the entered job "
@@ -280,18 +285,13 @@ def analyze_offer_letter(
                         "Please manually verify both documents."
                     )
 
-        # ======================================
-        # 9. ADD MISMATCHES TO WARNINGS
-        # ======================================
+        # 12. Add mismatches to warnings
 
         warnings.extend(mismatches)
 
-        # ======================================
-        # 10. NO WARNING FOUND
-        # ======================================
+        # 13. No warning found
 
         if not warnings:
-
             warnings.append(
                 "No predefined warning phrases or obvious "
                 "form-to-document mismatches were detected. "
@@ -307,14 +307,13 @@ def analyze_offer_letter(
 
     except Exception as error:
 
-        print("PDF ANALYSIS ERROR:", str(error))
+        print(
+            "PDF ANALYSIS ERROR:",
+            type(error).__name__,
+            str(error)
+        )
 
-        return {
-            "success": False,
-            "text": "",
-            "warnings": [
-                "Unable to analyze PDF. Please upload a valid, "
-                "text-readable PDF file."
-            ],
-            "mismatches": []
-        }
+        return error_response(
+            "Unable to analyze PDF. Please upload a valid, "
+            "text-readable PDF file."
+        )

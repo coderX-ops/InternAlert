@@ -2,9 +2,22 @@
 import os
 import re
 from urllib.parse import urlparse
+from functools import wraps
+from datetime import timedelta
 
 from werkzeug.utils import secure_filename
-from flask import Flask, render_template, request
+from werkzeug.security import generate_password_hash
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    session
+)
+
 from flask_wtf.csrf import CSRFProtect
 
 from risk_engine import (
@@ -16,10 +29,25 @@ from database import (
     init_db,
     save_scan,
     get_history,
-    get_dashboard_stats
+    get_dashboard_stats,
+    get_user_by_id,
+    get_all_admins,
+    create_user,
+    set_admin_status,
+    get_all_students,
+    get_student_by_id,
+    get_student_count,
+    set_student_status
 )
 
 from offer_analyzer import analyze_offer_letter
+
+from auth import (
+    register_student,
+    authenticate_user,
+    validate_email,
+    validate_password
+)
 
 
 # ==========================================
@@ -41,9 +69,81 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["MAX_FORM_MEMORY_SIZE"] = 64 * 1024
 app.config["MAX_FORM_PARTS"] = 20
 
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(
+    os.environ.get("RENDER")
+)
+
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+
 csrf = CSRFProtect(app)
 
 init_db()
+
+
+# ==========================================
+# CHECK CURRENT USER ACCOUNT
+# ==========================================
+
+def get_current_user():
+
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return None
+
+    user = get_user_by_id(user_id)
+
+    if not user or not user["is_active"]:
+        session.clear()
+        return None
+
+    return user
+
+
+# ==========================================
+# LOGIN REQUIRED
+# ==========================================
+
+def login_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        user = get_current_user()
+
+        if not user:
+            flash("Please login to continue.")
+            return redirect(url_for("login"))
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+# ==========================================
+# ADMIN ACCESS REQUIRED
+# ==========================================
+
+def admin_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        user = get_current_user()
+
+        if not user:
+            flash("Please login to continue.")
+            return redirect(url_for("login"))
+
+        if user["role"] != "admin":
+            flash("You do not have permission to access this page.")
+            return redirect(url_for("dashboard"))
+
+        return function(*args, **kwargs)
+
+    return wrapper
 
 
 # ==========================================
@@ -82,18 +182,323 @@ def home():
 
 
 # ==========================================
-# DASHBOARD
+# STUDENT REGISTRATION
+# ==========================================
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+
+    if "user_id" in session:
+
+        user = get_current_user()
+
+        if user:
+            if user["role"] == "admin":
+                return redirect(url_for("admin_dashboard"))
+
+            return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+
+        success, message = register_student(email, password)
+
+        if success:
+            flash("Registration successful. Please login.")
+            return redirect(url_for("login"))
+
+        flash(message)
+
+    return render_template("register.html")
+
+
+# ==========================================
+# USER LOGIN
+# ==========================================
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if "user_id" in session:
+
+        user = get_current_user()
+
+        if user:
+
+            if user["role"] == "admin":
+                return redirect(url_for("admin_dashboard"))
+
+            return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+
+        user = authenticate_user(email, password)
+
+        if user:
+
+            session.clear()
+
+            session["user_id"] = user["id"]
+            session["email"] = user["email"]
+            session["role"] = user["role"]
+
+            session.permanent = True
+
+            flash("Login successful.")
+
+            if user["role"] == "admin":
+                return redirect(url_for("admin_dashboard"))
+
+            return redirect(url_for("dashboard"))
+
+        flash("Invalid email or password. Account may be deactivated.")
+
+    return render_template("login.html")
+
+
+# ==========================================
+# USER LOGOUT
+# ==========================================
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+
+    session.clear()
+
+    flash("You have been logged out.")
+
+    return redirect(url_for("login"))
+
+
+# ==========================================
+# STUDENT DASHBOARD
 # ==========================================
 
 @app.route("/dashboard")
+@login_required
 def dashboard():
 
-    stats = get_dashboard_stats()
+    user = get_current_user()
+
+    if user["role"] == "admin":
+        return redirect(url_for("admin_dashboard"))
+
+    user_id = user["id"]
+
+    stats = get_dashboard_stats(
+        user_id=user_id,
+        is_admin=False
+    )
+
+    recent_scans = get_history(
+        user_id=user_id
+    )[:5]
 
     return render_template(
         "dashboard.html",
-        stats=stats
+        stats=stats,
+        recent_scans=recent_scans
     )
+
+
+# ==========================================
+# ADMIN DASHBOARD
+# ==========================================
+
+@app.route("/admin")
+@admin_required
+def admin_dashboard():
+
+    stats = get_dashboard_stats(is_admin=True)
+
+    recent_scans = get_history(is_admin=True)[:5]
+
+    student_count = get_student_count()
+
+    return render_template(
+        "admin_dashboard.html",
+        stats=stats,
+        recent_scans=recent_scans,
+        student_count=student_count
+    )
+
+
+# ==========================================
+# ADMIN MANAGEMENT
+# ==========================================
+
+@app.route("/admin/manage", methods=["GET", "POST"])
+@admin_required
+def admin_management():
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if not validate_email(email):
+            flash("Please enter a valid email address.")
+            return redirect(url_for("admin_management"))
+
+        password_valid, password_message = validate_password(password)
+
+        if not password_valid:
+            flash(password_message)
+            return redirect(url_for("admin_management"))
+
+        if password != confirm_password:
+            flash("Passwords do not match.")
+            return redirect(url_for("admin_management"))
+
+        try:
+
+            password_hash = generate_password_hash(password)
+
+            created = create_user(
+                email=email,
+                password_hash=password_hash,
+                role="admin"
+            )
+
+            if created:
+                flash("New admin account created successfully.")
+            else:
+                flash("An account with this email already exists.")
+
+        except Exception:
+            app.logger.exception("Admin account creation failed")
+            flash("Unable to create admin account. Please try again.")
+
+        return redirect(url_for("admin_management"))
+
+    admins = get_all_admins()
+
+    return render_template(
+        "admin_management.html",
+        admins=admins
+    )
+
+
+# ==========================================
+# ACTIVATE / DEACTIVATE ADMIN
+# ==========================================
+
+@app.route(
+    "/admin/manage/<int:admin_id>/status",
+    methods=["POST"]
+)
+@admin_required
+def update_admin_status(admin_id):
+
+    current_user_id = session["user_id"]
+
+    if admin_id == current_user_id:
+        flash("You cannot deactivate your own admin account.")
+        return redirect(url_for("admin_management"))
+
+    action = request.form.get("action", "")
+
+    if action == "deactivate":
+        new_status = False
+
+    elif action == "activate":
+        new_status = True
+
+    else:
+        flash("Invalid admin status action.")
+        return redirect(url_for("admin_management"))
+
+    try:
+
+        success, message = set_admin_status(admin_id, new_status)
+        flash(message)
+
+    except Exception:
+        app.logger.exception("Admin status update failed")
+        flash("Unable to update admin status.")
+
+    return redirect(url_for("admin_management"))
+
+
+# ==========================================
+# USER MANAGEMENT - VIEW STUDENTS
+# ==========================================
+
+@app.route("/admin/users")
+@admin_required
+def user_management():
+
+    students = get_all_students()
+    student_count = get_student_count()
+
+    active_students = sum(
+        1 for student in students if student["is_active"]
+    )
+
+    inactive_students = student_count - active_students
+
+    return render_template(
+        "user_management.html",
+        students=students,
+        student_count=student_count,
+        active_students=active_students,
+        inactive_students=inactive_students
+    )
+
+
+# ==========================================
+# ACTIVATE / DEACTIVATE STUDENT
+# ==========================================
+
+@app.route(
+    "/admin/users/<int:student_id>/status",
+    methods=["POST"]
+)
+@admin_required
+def update_student_status(student_id):
+
+    action = request.form.get("action", "")
+
+    if action == "deactivate":
+        new_status = False
+
+    elif action == "activate":
+        new_status = True
+
+    else:
+        flash("Invalid student status action.")
+        return redirect(url_for("user_management"))
+
+    try:
+
+        # Verify that the account is a student.
+        student = get_student_by_id(student_id)
+
+        if not student:
+            flash("Student account not found.")
+            return redirect(url_for("user_management"))
+
+        success, message = set_student_status(
+            student_id,
+            new_status
+        )
+
+        flash(message)
+
+    except Exception:
+        app.logger.exception("Student status update failed")
+        flash("Unable to update student account.")
+
+    return redirect(url_for("user_management"))
 
 
 # ==========================================
@@ -101,6 +506,7 @@ def dashboard():
 # ==========================================
 
 @app.route("/analyze", methods=["GET", "POST"])
+@login_required
 def analyze():
 
     if request.method == "POST":
@@ -125,10 +531,6 @@ def analyze():
             "job_description", ""
         ).strip()
 
-        # ======================================
-        # REQUIRED FIELD VALIDATION
-        # ======================================
-
         required_fields = {
             "Company name": company,
             "Job role": role,
@@ -143,10 +545,6 @@ def analyze():
                     "analyze.html",
                     error=f"{field_name} is required."
                 ), 400
-
-        # ======================================
-        # LENGTH VALIDATION
-        # ======================================
 
         if len(company) > 120 or len(role) > 120:
 
@@ -172,10 +570,6 @@ def analyze():
                 error="Job description must be under 5000 characters."
             ), 400
 
-        # ======================================
-        # EMAIL VALIDATION
-        # ======================================
-
         if email:
 
             email_pattern = (
@@ -188,10 +582,6 @@ def analyze():
                     "analyze.html",
                     error="Please enter a valid recruiter email address."
                 ), 400
-
-        # ======================================
-        # WEBSITE VALIDATION
-        # ======================================
 
         if website:
 
@@ -241,10 +631,6 @@ def analyze():
                     error="Please enter a valid company website."
                 ), 400
 
-        # ======================================
-        # INITIAL RISK ANALYSIS
-        # ======================================
-
         result = analyze_risk(
             company,
             role,
@@ -253,26 +639,15 @@ def analyze():
             description
         )
 
-        # Store original score and reasons.
-        # These will be updated if PDF mismatches are detected.
-
         final_score = result["score"]
         final_level = result["level"]
         final_reasons = list(result["reasons"])
-
-        # ======================================
-        # PDF ANALYSIS VARIABLES
-        # ======================================
 
         offer_warnings = []
         offer_text = ""
         offer_mismatches = []
 
         uploaded_file = request.files.get("offer_letter")
-
-        # ======================================
-        # PDF VALIDATION AND CROSS-VERIFICATION
-        # ======================================
 
         if uploaded_file and uploaded_file.filename:
 
@@ -309,16 +684,11 @@ def analyze():
                     if offer_result["success"]:
 
                         offer_warnings = offer_result["warnings"]
-
                         offer_text = offer_result["text"]
 
                         offer_mismatches = offer_result.get(
                             "mismatches", []
                         )
-
-                        # ==================================
-                        # APPLY MISMATCH RISK ADJUSTMENT
-                        # ==================================
 
                         if offer_mismatches:
 
@@ -330,7 +700,6 @@ def analyze():
                             )
 
                             final_score = adjusted_result["score"]
-
                             final_level = adjusted_result["level"]
 
                             final_reasons.extend(
@@ -341,12 +710,6 @@ def analyze():
 
                         offer_warnings = offer_result["warnings"]
 
-        # ======================================
-        # SAVE FINAL SCAN RESULT
-        # ======================================
-
-        # Save the adjusted score, not the original score.
-
         save_scan(
             company,
             role,
@@ -354,12 +717,9 @@ def analyze():
             email,
             description,
             final_score,
-            final_level
+            final_level,
+            user_id=session["user_id"]
         )
-
-        # ======================================
-        # DISPLAY RESULT
-        # ======================================
 
         return render_template(
             "result.html",
@@ -402,6 +762,8 @@ def file_too_large(error):
 @app.errorhandler(500)
 def internal_server_error(error):
 
+    app.logger.exception("Unexpected server error")
+
     return """
     <!DOCTYPE html>
     <html>
@@ -437,9 +799,15 @@ def internal_server_error(error):
 # ==========================================
 
 @app.route("/history")
+@login_required
 def history():
 
-    records = get_history()
+    user = get_current_user()
+
+    if user["role"] == "admin":
+        records = get_history(is_admin=True)
+    else:
+        records = get_history(user_id=user["id"])
 
     return render_template(
         "history.html",
