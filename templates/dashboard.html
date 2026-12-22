@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>InternAlert | Dashboard</title>
 
     <style>
@@ -16,197 +15,324 @@
         }
 
         body {
-            background: #081426;
-            color: white;
+            background: #f3f7fc;
+            color: #173252;
+            min-height: 100vh;
         }
 
         .sidebar {
-            width: 230px;
-            height: 100vh;
             position: fixed;
-            background: #0d1d33;
+            left: 0;
+            top: 0;
+            width: 245px;
+            height: 100vh;
+            background: #0b1f3a;
+            color: white;
             padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
         }
 
         .logo {
             font-size: 25px;
             font-weight: bold;
-            color: #55aaff;
             margin-bottom: 45px;
+            letter-spacing: 1px;
+        }
+
+        .logo span {
+            color: #65baff;
+        }
+
+        .menu-title {
+            color: #829bb9;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            margin: 0 0 15px 10px;
         }
 
         .sidebar a {
             display: block;
-            color: #aabbd0;
+            color: #c6d7eb;
             text-decoration: none;
-            padding: 14px;
-            margin-bottom: 12px;
+            padding: 14px 13px;
             border-radius: 8px;
+            margin-bottom: 9px;
+            transition: 0.2s;
         }
 
         .sidebar a:hover,
         .sidebar a.active {
-            background: #1b3657;
+            background: #174675;
             color: white;
         }
 
+        .sidebar-footer {
+            margin-top: auto;
+            color: #829bb9;
+            font-size: 12px;
+            line-height: 1.6;
+            padding: 12px;
+        }
+
         .main {
-            margin-left: 230px;
-            padding: 35px;
+            margin-left: 245px;
+            padding: 38px;
         }
 
         .topbar {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 15px;
             margin-bottom: 35px;
         }
 
         .topbar h1 {
-            font-size: 28px;
+            font-size: 29px;
+            color: #102b50;
         }
 
-        .subtitle {
-            color: #9aadc5;
+        .topbar p {
+            color: #7b8da5;
             margin-top: 8px;
+            font-size: 14px;
         }
 
-        .scan-button {
-            background: #2589ff;
+        .top-button {
+            background: #1266b2;
             color: white;
             text-decoration: none;
             padding: 13px 20px;
             border-radius: 8px;
+            font-weight: bold;
+            white-space: nowrap;
+            transition: 0.2s;
+        }
+
+        .top-button:hover {
+            background: #0b4d8b;
         }
 
         .stats {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-bottom: 30px;
+            gap: 22px;
+            margin-bottom: 35px;
         }
 
-        .card {
-            background: #122640;
-            border: 1px solid #203b5b;
+        .stat-card {
+            background: white;
             padding: 25px;
             border-radius: 13px;
+            border: 1px solid #e0eaf5;
+            box-shadow: 0 5px 20px rgba(16, 43, 80, 0.05);
+            transition: 0.2s;
         }
 
-        .card p {
-            color: #9aadc5;
+        .stat-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .stat-label {
+            color: #7b8da5;
+            font-size: 14px;
             margin-bottom: 15px;
         }
 
-        .number {
-            font-size: 32px;
+        .stat-number {
+            font-size: 35px;
+            font-weight: bold;
+            color: #102b50;
+        }
+
+        .stat-description {
+            color: #91a0b3;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .stat-card.high {
+            border-top: 4px solid #e65b68;
+        }
+
+        .stat-card.low {
+            border-top: 4px solid #22a879;
+        }
+
+        .stat-card.total {
+            border-top: 4px solid #2589df;
+        }
+
+        .section-card {
+            background: white;
+            padding: 27px;
+            border-radius: 13px;
+            border: 1px solid #e0eaf5;
+            box-shadow: 0 5px 20px rgba(16, 43, 80, 0.05);
+            margin-bottom: 28px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        .section-header h2 {
+            font-size: 20px;
+            color: #102b50;
+        }
+
+        .view-all {
+            color: #1266b2;
+            text-decoration: none;
+            font-size: 13px;
             font-weight: bold;
         }
 
-        .blue {
-            color: #55aaff;
-        }
-
-        .red {
-            color: #ff7777;
-        }
-
-        .green {
-            color: #50d6a0;
-        }
-
-        .section-title {
-            margin-bottom: 20px;
-            font-size: 21px;
+        .table-wrapper {
+            overflow-x: auto;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            background: #122640;
-            border-radius: 12px;
-            overflow: hidden;
+            min-width: 580px;
         }
 
         th, td {
-            padding: 18px;
             text-align: left;
-            border-bottom: 1px solid #263e5b;
+            padding: 17px 13px;
+            border-bottom: 1px solid #eaf0f7;
+            font-size: 14px;
         }
 
         th {
-            color: #8fa9c5;
-            font-size: 13px;
+            color: #7b8da5;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            color: #36516f;
         }
 
         .risk {
+            display: inline-block;
             padding: 7px 12px;
             border-radius: 20px;
             font-size: 12px;
+            font-weight: bold;
         }
 
-        .high {
-            background: #542b35;
-            color: #ff8585;
+        .risk.high {
+            background: #fff0f0;
+            color: #c43f50;
         }
 
-        .medium {
-            background: #59452b;
-            color: #ffd17d;
+        .risk.medium {
+            background: #fff7e7;
+            color: #a66a12;
         }
 
-        .low {
-            background: #17483d;
-            color: #69e0ad;
+        .risk.low {
+            background: #e8f8f0;
+            color: #16865c;
         }
 
-        .quick {
-            margin-top: 30px;
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
         }
 
-        .quick a {
+        .action-box {
+            padding: 23px;
+            border-radius: 11px;
+            background: #edf6ff;
+            border: 1px solid #d7eaff;
+        }
+
+        .action-box h3 {
+            color: #153d68;
+            margin-bottom: 9px;
+            font-size: 17px;
+        }
+
+        .action-box p {
+            color: #71869e;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 17px;
+        }
+
+        .action-box a {
             display: inline-block;
-            margin: 10px 12px 0 0;
-            padding: 14px 20px;
-            background: #19395d;
-            color: white;
             text-decoration: none;
-            border-radius: 8px;
+            color: white;
+            background: #1266b2;
+            padding: 10px 15px;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: bold;
         }
 
-        @media (max-width: 850px) {
+        .action-box a:hover {
+            background: #0b4d8b;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #8291a5;
+            padding: 30px;
+        }
+
+        @media (max-width: 950px) {
+            .stats {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 700px) {
             .sidebar {
+                position: relative;
                 width: 100%;
                 height: auto;
-                position: relative;
+                padding: 20px;
             }
 
-            .sidebar a {
-                display: inline-block;
-                margin: 5px;
+            .logo {
+                margin-bottom: 20px;
+            }
+
+            .sidebar-footer {
+                display: none;
             }
 
             .main {
                 margin-left: 0;
-                padding: 20px;
+                padding: 22px 15px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
             }
 
             .stats {
                 grid-template-columns: 1fr;
             }
 
-            .topbar {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 20px;
+            .quick-actions {
+                grid-template-columns: 1fr;
             }
 
-            table {
-                font-size: 12px;
-            }
-
-            th, td {
-                padding: 10px;
+            .section-card {
+                padding: 18px;
             }
         }
     </style>
@@ -214,117 +340,167 @@
 
 <body>
 
-    <div class="sidebar">
+    <aside class="sidebar">
 
-       
-<div class="logo">InternAlert.</div>
+        <div class="logo">
+            INTERN<span>ALERT</span>
+        </div>
 
-<a href="/dashboard" class="active">Dashboard</a>
+        <p class="menu-title">MAIN MENU</p>
 
-<a href="/analyze">Scan Internship</a>
+        <a href="/dashboard" class="active">Dashboard</a>
+        <a href="/analyze">Scan Internship</a>
+        <a href="/history">Scan History</a>
+        <a href="/">Home</a>
 
-<a href="/history">Scan History</a>
+        <div class="sidebar-footer">
+            Verify Before You Apply.<br>
+            © 2026 InternAlert
+        </div>
 
-<a href="/">Home</a>
+    </aside>
 
-    </div>
-
-    <div class="main">
+    <main class="main">
 
         <div class="topbar">
 
             <div>
-                <h1>Dashboard Overview</h1>
-                <p class="subtitle">
-                    Monitor internship safety and fraud detection.
-                </p>
+                <h1>Dashboard</h1>
+                <p>Welcome to your internship security overview.</p>
             </div>
 
-            <a href="/analyze" class="scan-button">
+            <a href="/analyze" class="top-button">
                 + New Scan
             </a>
 
         </div>
 
-        
-<div class="stats">
+        <!-- STATISTICS -->
 
-    <!-- Total Scans Card -->
-    <div class="card">
-        <p>Total Scans</p>
+        <section class="stats">
 
-        <div class="number blue">
-            {{ stats.total_scans }}
-        </div>
-    </div>
+            <div class="stat-card total">
+                <p class="stat-label">Total Scans</p>
+                <div class="stat-number">
+                    {{ stats.total_scans }}
+                </div>
+                <p class="stat-description">Total opportunities analyzed</p>
+            </div>
 
-    <!-- High Risk Card -->
-    <div class="card">
-        <p>High Risk Detected</p>
+            <div class="stat-card high">
+                <p class="stat-label">High Risk Scans</p>
+                <div class="stat-number">
+                    {{ stats.high_risk }}
+                </div>
+                <p class="stat-description">Opportunities requiring caution</p>
+            </div>
 
-        <div class="number red">
-            {{ stats.high_risk }}
-        </div>
-    </div>
+            <div class="stat-card low">
+                <p class="stat-label">Low Risk Scans</p>
+                <div class="stat-number">
+                    {{ stats.low_risk }}
+                </div>
+                <p class="stat-description">Fewer warning signs detected</p>
+            </div>
 
-    <!-- Low Risk Card -->
-    <div class="card">
-        <p>Low Risk Results</p>
+        </section>
 
-        <div class="number green">
-            {{ stats.low_risk }}
-        </div>
-    </div>
+        <!-- RECENT SCANS -->
 
-</div>
+        <section class="section-card">
 
+            <div class="section-header">
+                <h2>Recent Scans</h2>
+                <a href="/history" class="view-all">View All →</a>
+            </div>
 
-        <h2 class="section-title">Recent Scans</h2>
+            <div class="table-wrapper">
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Company</th>
-                    <th>Role</th>
-                    <th>Risk Score</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
+                <table>
 
-            <tbody>
-                <tr>
-                    <td>TechNova Solutions</td>
-                    <td>Python Developer</td>
-                    <td>70/100</td>
-                    <td><span class="risk high">High Risk</span></td>
-                </tr>
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Job Role</th>
+                            <th>Risk Score</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
 
-                <tr>
-                    <td>DigitalWorks</td>
-                    <td>Web Developer</td>
-                    <td>45/100</td>
-                    <td><span class="risk medium">Medium Risk</span></td>
-                </tr>
+                    <tbody>
 
-                <tr>
-                    <td>CodeSphere</td>
-                    <td>Data Analyst</td>
-                    <td>15/100</td>
-                    <td><span class="risk low">Low Risk</span></td>
-                </tr>
-            </tbody>
-        </table>
+                        <tr>
+                            <td>TechNova Solutions</td>
+                            <td>Python Developer</td>
+                            <td>70/100</td>
+                            <td>
+                                <span class="risk high">High Risk</span>
+                            </td>
+                        </tr>
 
-        <div class="quick">
+                        <tr>
+                            <td>DigitalWorks</td>
+                            <td>Web Developer</td>
+                            <td>45/100</td>
+                            <td>
+                                <span class="risk medium">Medium Risk</span>
+                            </td>
+                        </tr>
 
-            <h2 class="section-title">Quick Actions</h2>
+                        <tr>
+                            <td>CodeSphere</td>
+                            <td>Data Analyst</td>
+                            <td>15/100</td>
+                            <td>
+                                <span class="risk low">Low Risk</span>
+                            </td>
+                        </tr>
 
-            <a href="/analyze">Scan New Internship</a>
-            <a href="/">Visit Homepage</a>
+                    </tbody>
 
-        </div>
+                </table>
 
-    </div>
+            </div>
+
+            <p class="empty-message">
+                Sample scan entries are displayed above.
+            </p>
+
+        </section>
+
+        <!-- QUICK ACTIONS -->
+
+        <section class="section-card">
+
+            <div class="section-header">
+                <h2>Quick Actions</h2>
+            </div>
+
+            <div class="quick-actions">
+
+                <div class="action-box">
+                    <h3>Scan New Internship</h3>
+                    <p>
+                        Analyze an internship opportunity and identify
+                        possible fraud warning signs.
+                    </p>
+                    <a href="/analyze">Start Scanning</a>
+                </div>
+
+                <div class="action-box">
+                    <h3>Explore InternAlert</h3>
+                    <p>
+                        Return to the homepage and explore the platform's
+                        security features.
+                    </p>
+                    <a href="/">Visit Homepage</a>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
 
 </body>
 </html>

@@ -8,37 +8,76 @@
 
     <style>
         * {
+            margin: 0;
+            padding: 0;
             box-sizing: border-box;
             font-family: Arial, sans-serif;
         }
 
         body {
-            margin: 0;
-            padding: 35px;
-            background: #081426;
+            background: #f4f8fc;
+            color: #172b4d;
+        }
+
+        .navbar {
+            background: #0b1f3a;
+            padding: 20px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .nav-links a {
+            color: #dbeafe;
+            text-decoration: none;
+            margin-left: 25px;
+            font-size: 14px;
+        }
+
+        .nav-links a:hover {
             color: white;
         }
 
         .container {
             max-width: 1100px;
-            margin: auto;
+            margin: 55px auto;
+            padding: 0 25px;
         }
 
-        h1 {
-            color: #55aaff;
-        }
-
-        .subtitle {
-            color: #9aadc5;
+        .page-heading {
             margin-bottom: 30px;
         }
 
+        .page-heading h1 {
+            font-size: 32px;
+            color: #0b1f3a;
+            margin-bottom: 10px;
+        }
+
+        .page-heading p {
+            color: #64748b;
+            font-size: 15px;
+        }
+
         .history-card {
-            background: #122640;
-            border: 1px solid #203b5b;
-            padding: 25px;
-            border-radius: 12px;
+            background: white;
+            border-radius: 14px;
+            padding: 28px;
+            box-shadow: 0 5px 25px rgba(15, 42, 77, 0.07);
+            border: 1px solid #e2eaf3;
             overflow-x: auto;
+        }
+
+        .history-card h2 {
+            font-size: 20px;
+            margin-bottom: 22px;
+            color: #0b1f3a;
         }
 
         table {
@@ -47,98 +86,169 @@
             min-width: 600px;
         }
 
-        th, td {
+        th {
+            background: #eaf3ff;
+            color: #174b83;
             text-align: left;
-            padding: 18px;
-            border-bottom: 1px solid #29405c;
+            padding: 16px;
+            font-size: 14px;
         }
 
-        th {
-            color: #9aadc5;
+        td {
+            padding: 17px 16px;
+            border-bottom: 1px solid #edf1f6;
+            font-size: 14px;
+            color: #334155;
+        }
+
+        tr:hover td {
+            background: #f8fbff;
         }
 
         .high {
-            color: #ff7777;
+            color: #dc2626;
+            font-weight: bold;
         }
 
         .medium {
-            color: #ffd17d;
+            color: #d97706;
+            font-weight: bold;
         }
 
         .low {
-            color: #50d6a0;
+            color: #16a34a;
+            font-weight: bold;
         }
 
-        a {
-            display: inline-block;
-            margin-top: 25px;
-            padding: 12px 20px;
-            background: #2589ff;
-            color: white;
+        .empty-state {
+            text-align: center;
+            color: #64748b;
+            padding: 30px;
+        }
+
+        .actions {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
             text-decoration: none;
+            padding: 13px 22px;
             border-radius: 7px;
+            font-size: 14px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .btn-primary {
+            background: #1677d2;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0d5eac;
+        }
+
+        .btn-secondary {
+            background: #e3efff;
+            color: #174b83;
+        }
+
+        .btn-secondary:hover {
+            background: #d1e4ff;
+        }
+
+        @media (max-width: 600px) {
+            .navbar {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .nav-links a {
+                margin: 0 8px;
+            }
+
+            .container {
+                margin-top: 35px;
+            }
+
+            .page-heading h1 {
+                font-size: 27px;
+            }
+
+            .history-card {
+                padding: 18px;
+            }
         }
     </style>
 </head>
 
 <body>
 
-<div class="container">
+    <nav class="navbar">
+        <div class="logo">InternAlert</div>
 
-    <h1>InternAlert</h1>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/dashboard">Dashboard</a>
+            <a href="/analyze">Analyze</a>
+        </div>
+    </nav>
 
-    <h2>Scan History</h2>
+    <main class="container">
 
-    <p class="subtitle">
-        Review previously analyzed internship opportunities.
-    </p>
+        <div class="page-heading">
+            <h1>Scan History</h1>
+            <p>Review your previously analyzed internship opportunities.</p>
+        </div>
 
-    <div class="history-card">
+        <section class="history-card">
+            <h2>Previous Scans</h2>
 
-        <table>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Company</th>
+                        <th>Job Role</th>
+                        <th>Risk Score</th>
+                        <th>Risk Level</th>
+                    </tr>
+                </thead>
 
-            <thead>
-                <tr>
-                    <th>Company</th>
-                    <th>Job Role</th>
-                    <th>Risk Score</th>
-                    <th>Risk Level</th>
-                </tr>
-            </thead>
+                <tbody>
+                    {% for item in history %}
+                    <tr>
+                        <td>{{ item.company }}</td>
+                        <td>{{ item.role }}</td>
+                        <td>{{ item.score }}/100</td>
+                        <td class="{{ item.level_class }}">
+                            {{ item.level }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="empty-state">
+                            No scan history available yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
 
-            <tbody>
+        <div class="actions">
+            <a href="/analyze" class="btn btn-primary">
+                + New Scan
+            </a>
 
-                {% for item in history %}
+            <a href="/dashboard" class="btn btn-secondary">
+                Back to Dashboard
+            </a>
+        </div>
 
-                <tr>
-                    <td>{{ item.company }}</td>
-                    <td>{{ item.role }}</td>
-                    <td>{{ item.score }}/100</td>
-                    <td class="{{ item.level_class }}">
-                        {{ item.level }}
-                    </td>
-                </tr>
-
-                {% else %}
-
-                <tr>
-                    <td colspan="4">
-                        No scan history available yet.
-                    </td>
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    </div>
-
-    <a href="/dashboard">Back to Dashboard</a>
-    <a href="/analyze">Scan New Internship</a>
-
-</div>
+    </main>
 
 </body>
 </html>

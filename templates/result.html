@@ -1,15 +1,12 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Scan Results | InternAlert</title>
+    <title>InternAlert | Risk Analysis Result</title>
 
     <style>
-
         * {
             margin: 0;
             padding: 0;
@@ -18,89 +15,142 @@
         }
 
         body {
-            background: #071426;
+            background: #f4f8fc;
+            color: #172b4d;
+        }
+
+        .navbar {
+            background: #0b1f3a;
+            padding: 20px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
             color: white;
-            min-height: 100vh;
-            padding: 40px 20px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .nav-links a {
+            color: #dbeafe;
+            text-decoration: none;
+            margin-left: 25px;
+            font-size: 14px;
+        }
+
+        .nav-links a:hover {
+            color: white;
         }
 
         .container {
-            max-width: 850px;
-            margin: auto;
+            max-width: 900px;
+            margin: 45px auto;
+            padding: 0 22px;
         }
 
-        h1 {
-            text-align: center;
-            color: #55c7ff;
-            margin-bottom: 10px;
+        .heading {
+            margin-bottom: 25px;
         }
 
-        .subtitle {
-            text-align: center;
-            color: #a9bdd2;
-            margin-bottom: 30px;
+        .heading h1 {
+            color: #0b1f3a;
+            font-size: 32px;
+            margin-bottom: 8px;
         }
 
-        .card {
-            background: #10243d;
-            border: 1px solid #294766;
-            border-radius: 12px;
-            padding: 25px;
+        .heading p {
+            color: #64748b;
+            font-size: 15px;
+        }
+
+        .result-card,
+        .details-card,
+        .warning-card,
+        .offer-card,
+        .safety-card {
+            background: white;
+            border: 1px solid #e2eaf3;
+            border-radius: 14px;
+            padding: 27px;
             margin-bottom: 22px;
+            box-shadow: 0 5px 22px rgba(15, 42, 77, 0.06);
         }
 
-        h2 {
-            color: #55c7ff;
-            margin-bottom: 18px;
-            font-size: 21px;
-        }
-
-        h3 {
-            color: #55c7ff;
-            margin: 20px 0 12px;
-            font-size: 17px;
-        }
-
-        .score-box {
+        .result-card {
             text-align: center;
+            padding: 35px 25px;
+        }
+
+        .result-card h2 {
+            color: #0b1f3a;
+            font-size: 21px;
+            margin-bottom: 18px;
         }
 
         .score {
-            font-size: 55px;
+            font-size: 65px;
             font-weight: bold;
-            margin: 15px 0;
+            color: #1677d2;
+            margin-bottom: 12px;
         }
 
-        .level {
+        .score span {
+            font-size: 24px;
+            color: #94a3b8;
+        }
+
+        .risk-label {
             display: inline-block;
             padding: 10px 22px;
             border-radius: 25px;
             font-weight: bold;
+            font-size: 15px;
         }
 
         .high {
-            background: #571e2a;
-            color: #ff7d8b;
+            color: #b91c1c;
+            background: #fee2e2;
         }
 
         .medium {
-            background: #594018;
-            color: #ffd36a;
+            color: #b45309;
+            background: #fef3c7;
         }
 
         .low {
-            background: #174b39;
-            color: #72e5ad;
+            color: #15803d;
+            background: #dcfce7;
         }
 
-        .detail {
-            margin: 13px 0;
-            color: #d5e3f2;
+        .card-title {
+            color: #0b1f3a;
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 13px 0;
+            border-bottom: 1px solid #edf1f6;
+            font-size: 14px;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-row strong {
+            color: #334155;
+        }
+
+        .detail-row span {
+            color: #64748b;
+            text-align: right;
             overflow-wrap: anywhere;
-        }
-
-        .detail strong {
-            color: white;
         }
 
         ul {
@@ -108,260 +158,243 @@
         }
 
         li {
-            margin-bottom: 12px;
-            color: #ffd1d1;
-            line-height: 1.5;
+            color: #475569;
+            margin-bottom: 13px;
+            line-height: 1.6;
+            font-size: 14px;
         }
 
-        .offer-warning li {
-            color: #ffd36a;
+        .no-warning {
+            color: #15803d;
+            font-size: 14px;
+            line-height: 1.6;
         }
 
-        pre {
+        .offer-text {
+            background: #f1f5f9;
+            padding: 18px;
+            border-radius: 8px;
+            margin-top: 18px;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
-            background: #071426;
-            color: #dcecff;
-            padding: 15px;
-            border-radius: 8px;
-            max-height: 350px;
-            overflow-y: auto;
-            line-height: 1.5;
-        }
-
-        .notice {
-            color: #a9bdd2;
+            color: #475569;
             font-size: 13px;
-            line-height: 1.5;
-            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
         }
 
-        .buttons {
+        .safety-card {
+            background: #eaf3ff;
+            border-color: #c8def8;
+        }
+
+        .safety-card h2 {
+            color: #174b83;
+            margin-bottom: 10px;
+            font-size: 19px;
+        }
+
+        .safety-card p {
+            color: #365b82;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .actions {
             display: flex;
             gap: 15px;
-            justify-content: center;
             flex-wrap: wrap;
-            margin-top: 25px;
+            margin: 28px 0 45px;
         }
 
         .btn {
             display: inline-block;
-            padding: 13px 22px;
+            padding: 13px 23px;
             border-radius: 7px;
-            background: #1598df;
-            color: white;
             text-decoration: none;
             font-weight: bold;
+            font-size: 14px;
+            transition: 0.2s;
         }
 
-        .btn:hover {
-            background: #087bbd;
+        .btn-primary {
+            background: #1677d2;
+            color: white;
         }
 
-        .secondary {
-            background: #294766;
+        .btn-primary:hover {
+            background: #0d5eac;
         }
 
-        .secondary:hover {
-            background: #365b7d;
+        .btn-secondary {
+            background: #e3efff;
+            color: #174b83;
+        }
+
+        .btn-secondary:hover {
+            background: #d1e4ff;
         }
 
         @media (max-width: 600px) {
-            .card {
-                padding: 18px;
+            .navbar {
+                flex-direction: column;
+                gap: 15px;
             }
 
-            .score {
-                font-size: 45px;
+            .nav-links a {
+                margin: 0 8px;
+            }
+
+            .heading h1 {
+                font-size: 27px;
+            }
+
+            .result-card,
+            .details-card,
+            .warning-card,
+            .offer-card,
+            .safety-card {
+                padding: 20px;
+            }
+
+            .detail-row {
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .detail-row span {
+                text-align: left;
             }
         }
-
     </style>
-
 </head>
 
 <body>
 
-    <div class="container">
+    <nav class="navbar">
+        <div class="logo">InternAlert</div>
 
-        <h1>InternAlert</h1>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/dashboard">Dashboard</a>
+            <a href="/history">History</a>
+        </div>
+    </nav>
 
-        <p class="subtitle">
-            Your Internship Security Scan Results
-        </p>
+    <main class="container">
 
+        <div class="heading">
+            <h1>Risk Analysis Result</h1>
+            <p>Here is the safety analysis of your internship opportunity.</p>
+        </div>
 
-        <!-- RISK SCORE SECTION -->
-
-        <div class="card score-box">
-
-            <h2>Internship Risk Assessment</h2>
+        <section class="result-card">
+            <h2>Internship Risk Score</h2>
 
             <div class="score">
-                {{ score }}/100
+                {{ score }}<span>/100</span>
             </div>
 
             {% if level == "High Risk" %}
-
-                <span class="level high">
-                    {{ level }}
-                </span>
-
+                <span class="risk-label high">{{ level }}</span>
             {% elif level == "Medium Risk" %}
-
-                <span class="level medium">
-                    {{ level }}
-                </span>
-
+                <span class="risk-label medium">{{ level }}</span>
             {% else %}
-
-                <span class="level low">
-                    {{ level }}
-                </span>
-
+                <span class="risk-label low">{{ level }}</span>
             {% endif %}
+        </section>
 
-            <p class="notice">
-                A higher score indicates more warning signs detected
-                by the prototype's predefined checks.
-            </p>
+        <section class="details-card">
+            <h2 class="card-title">Internship Details</h2>
 
-        </div>
+            <div class="detail-row">
+                <strong>Company Name</strong>
+                <span>{{ company }}</span>
+            </div>
 
+            <div class="detail-row">
+                <strong>Job Role</strong>
+                <span>{{ role }}</span>
+            </div>
 
-        <!-- COMPANY DETAILS SECTION -->
+            <div class="detail-row">
+                <strong>Company Website</strong>
+                <span>{{ website if website else "Not provided" }}</span>
+            </div>
 
-        <div class="card">
+            <div class="detail-row">
+                <strong>Recruiter Email</strong>
+                <span>{{ email if email else "Not provided" }}</span>
+            </div>
 
-            <h2>Internship Details</h2>
+            <div class="detail-row">
+                <strong>Job Description</strong>
+                <span>{{ description }}</span>
+            </div>
+        </section>
 
-            <p class="detail">
-                <strong>Company Name:</strong>
-                {{ company }}
-            </p>
-
-            <p class="detail">
-                <strong>Internship Role:</strong>
-                {{ role }}
-            </p>
-
-            <p class="detail">
-                <strong>Company Website:</strong>
-                {{ website if website else "Not provided" }}
-            </p>
-
-            <p class="detail">
-                <strong>Recruiter Email:</strong>
-                {{ email if email else "Not provided" }}
-            </p>
-
-            <h3>Job Description</h3>
-
-            <p class="detail">
-                {{ description }}
-            </p>
-
-        </div>
-
-
-        <!-- RISK WARNINGS SECTION -->
-
-        <div class="card">
-
-            <h2>Detected Warning Signs</h2>
+        <section class="warning-card">
+            <h2 class="card-title">Detected Warning Signs</h2>
 
             {% if reasons %}
-
                 <ul>
                     {% for reason in reasons %}
-
                         <li>{{ reason }}</li>
-
                     {% endfor %}
                 </ul>
-
             {% else %}
-
-                <p>No warning signs were detected.</p>
-
+                <p class="no-warning">
+                    No major warning signs were detected by the current analysis.
+                </p>
             {% endif %}
-
-        </div>
-
-
-        <!-- OFFER LETTER ANALYSIS SECTION -->
+        </section>
 
         {% if offer_warnings %}
+        <section class="offer-card">
+            <h2 class="card-title">Offer Letter Analysis</h2>
 
-        <div class="card">
-
-            <h2>Offer Letter Analysis</h2>
-
-            <ul class="offer-warning">
-
+            <ul>
                 {% for warning in offer_warnings %}
-
                     <li>{{ warning }}</li>
-
                 {% endfor %}
-
             </ul>
 
             {% if offer_text %}
+                <h3 style="margin-top: 22px; color: #174b83; font-size: 16px;">
+                    Extracted Offer Letter Text
+                </h3>
 
-                <h3>Extracted Offer Letter Text</h3>
-
-                <pre>{{ offer_text }}</pre>
-
+                <pre class="offer-text">{{ offer_text }}</pre>
             {% endif %}
-
-        </div>
-
+        </section>
         {% endif %}
 
-
-        <!-- SAFETY NOTICE -->
-
-        <div class="card">
-
+        <section class="safety-card">
             <h2>Safety Reminder</h2>
-
-            <p class="detail">
-                Never pay registration fees, security deposits,
-                or processing charges to obtain an internship
-                without independently verifying the opportunity.
+            <p>
+                Never pay registration fees, security deposits, or training charges
+                to obtain an internship. Verify the company and recruiter through
+                official sources before sharing personal information or accepting
+                an offer. This automated risk assessment is an indicator, not a
+                guarantee that an opportunity is genuine or fraudulent.
             </p>
+        </section>
 
-            <p class="notice">
-                Important: InternAlert currently uses predefined
-                rule-based checks. A low-risk result does not
-                guarantee that an internship or company is genuine.
-                Always verify the recruiter and company independently.
-            </p>
-
-        </div>
-
-
-        <!-- NAVIGATION BUTTONS -->
-
-        <div class="buttons">
-
-            <a href="/analyze" class="btn">
-                Scan Another Internship
+        <div class="actions">
+            <a href="/analyze" class="btn btn-primary">
+                Analyze Another Internship
             </a>
 
-            <a href="/dashboard" class="btn secondary">
-                Back to Dashboard
+            <a href="/dashboard" class="btn btn-secondary">
+                View Dashboard
             </a>
 
-            <a href="/" class="btn secondary">
+            <a href="/" class="btn btn-secondary">
                 Home
             </a>
-
         </div>
 
-    </div>
+    </main>
 
 </body>
-
 </html>
