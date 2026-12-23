@@ -1,10 +1,16 @@
 
 import os
 import re
+import smtplib
+import traceback
+import ssl
+
+from email.message import EmailMessage
 from urllib.parse import urlparse
 from functools import wraps
 from datetime import timedelta
 
+from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash
 
@@ -43,10 +49,26 @@ from database import (
 from offer_analyzer import analyze_offer_letter
 
 from auth import (
-    register_student,
     authenticate_user,
     validate_email,
-    validate_password
+    validate_password,
+    prepare_student_registration,
+    save_student_registration,
+    prepare_resend_otp,
+    verify_student_email
+)
+
+
+# ==========================================
+# LOAD ENVIRONMENT VARIABLES
+# ==========================================
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = os.path.dirname(BASE_DIR)
+
+load_dotenv(
+    os.path.join(PROJECT_DIR, ".env"),
+    override=False
 )
 
 
@@ -65,14 +87,8 @@ app.config["SECRET_KEY"] = (
     or "internalert-local-development-key"
 )
 
-# Maximum total request size: 5 MB.
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
-
-# Allow form fields up to 1 MB.
-# This avoids an unnecessarily restrictive multipart form limit.
 app.config["MAX_FORM_MEMORY_SIZE"] = 1 * 1024 * 1024
-
-# Maximum number of multipart form fields.
 app.config["MAX_FORM_PARTS"] = 20
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -86,6 +102,70 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
 csrf = CSRFProtect(app)
 
 init_db()
+
+
+# ==========================================
+# SEND OTP EMAIL
+# ==========================================
+
+
+def send_otp_email(recipient, otp):
+
+    mail_username = os.environ.get(
+        "MAIL_USERNAME", ""
+    ).strip()
+
+    mail_password = os.environ.get(
+        "MAIL_APP_PASSWORD", ""
+    ).replace(" ", "").strip()
+
+    if not mail_username or not mail_password:
+        raise RuntimeError(
+            "Email configuration is missing. "
+            "Check MAIL_USERNAME and MAIL_APP_PASSWORD."
+        )
+
+    message = EmailMessage()
+
+    message["Subject"] = "Verify your InternAlert email"
+    message["From"] = mail_username
+    message["To"] = recipient
+
+    message.set_content(
+        f"""
+Hello,
+
+Thank you for registering with InternAlert.
+
+Your email verification code is:
+
+{otp}
+
+This code will expire in 10 minutes.
+
+If you did not request this verification, you can ignore this email.
+
+Regards,
+InternAlert Team
+"""
+    )
+
+    # Gmail SMTP using SSL on port 465.
+    context = ssl.create_default_context()
+
+    with smtplib.SMTP_SSL(
+        "smtp.gmail.com",
+        465,
+        context=context,
+        timeout=30
+    ) as smtp:
+
+        smtp.login(
+            mail_username,
+            mail_password
+        )
+
+        smtp.send_message(message)
 
 
 # ==========================================
@@ -187,6 +267,7 @@ def home():
     return render_template("index.html")
 
 
+
 # ==========================================
 # STUDENT REGISTRATION
 # ==========================================
@@ -206,18 +287,197 @@ def register():
 
     if request.method == "POST":
 
-        email = request.form.get("email", "").strip()
-        password = request.form.get("password", "")
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
 
-        success, message = register_student(email, password)
+        password = request.form.get(
+            "password", ""
+        )
+
+        success, message, data = prepare_student_registration(
+            email,
+            password
+        )
+
+        if not success:
+            flash(message)
+            return render_template("register.html")
+
+        try:
+
+            send_otp_email(
+                data["email"],
+                data["otp"]
+            )
+
+            saved = save_student_registration(data)
+
+            if not saved:
+                flash(
+                    "Unable to start verification. Please try again."
+                )
+                return render_template("register.html")
+
+            flash(
+                "A verification code has been sent to your email."
+            )
+
+            return redirect(
+                url_for(
+                    "verify_email",
+                    email=data["email"]
+                )
+            )
+
+        except Exception as error:
+
+            print(
+                "\n========== EMAIL SENDING ERROR ==========",
+                flush=True
+            )
+
+            print(
+                "Error type:",
+                type(error).__name__,
+                flush=True
+            )
+
+            print(
+                "Error message:",
+                str(error),
+                flush=True
+            )
+
+            import traceback
+            traceback.print_exc()
+
+            print(
+                "=========================================\n",
+                flush=True
+            )
+
+            flash(
+                "Unable to send the verification email. "
+                "Please check your email address and try again."
+            )
+
+    return render_template("register.html")
+
+
+
+
+# ==========================================
+# EMAIL VERIFICATION
+# ==========================================
+
+@app.route("/verify-email", methods=["GET", "POST"])
+def verify_email():
+
+    email = (
+        request.values.get("email", "")
+        .strip()
+        .lower()
+    )
+
+    if not validate_email(email):
+        flash(
+            "Please register again to start email verification."
+        )
+        return redirect(url_for("register"))
+
+    if request.method == "POST":
+
+        otp = request.form.get(
+            "otp", ""
+        ).strip()
+
+        success, message = verify_student_email(
+            email,
+            otp
+        )
 
         if success:
-            flash("Registration successful. Please login.")
+
+            flash(message)
+
             return redirect(url_for("login"))
 
         flash(message)
 
-    return render_template("register.html")
+    return render_template(
+        "verify_email.html",
+        email=email
+    )
+
+
+# ==========================================
+# RESEND VERIFICATION OTP
+# ==========================================
+
+@app.route("/resend-otp", methods=["POST"])
+def resend_otp():
+
+    email = (
+        request.form.get("email", "")
+        .strip()
+        .lower()
+    )
+
+    success, message, data = prepare_resend_otp(email)
+
+    if not success:
+
+        flash(message)
+
+        return redirect(
+            url_for(
+                "verify_email",
+                email=email
+            )
+        )
+
+    try:
+
+        # Send the new OTP first.
+        send_otp_email(
+            data["email"],
+            data["otp"]
+        )
+
+        # Replace the previous pending OTP after sending.
+        saved = save_student_registration(data)
+
+        if not saved:
+
+            flash(
+                "Unable to update your verification code. "
+                "Please try again."
+            )
+
+        else:
+
+            flash(
+                "A new verification code has been sent."
+            )
+
+    except Exception:
+
+        app.logger.exception(
+            "OTP resend email delivery failed"
+        )
+
+        flash(
+            "Unable to send a new verification email. "
+            "Please try again later."
+        )
+
+    return redirect(
+        url_for(
+            "verify_email",
+            email=email
+        )
+    )
 
 
 # ==========================================
@@ -240,10 +500,18 @@ def login():
 
     if request.method == "POST":
 
-        email = request.form.get("email", "").strip()
-        password = request.form.get("password", "")
+        email = request.form.get(
+            "email", ""
+        ).strip()
 
-        user = authenticate_user(email, password)
+        password = request.form.get(
+            "password", ""
+        )
+
+        user = authenticate_user(
+            email,
+            password
+        )
 
         if user:
 
@@ -262,7 +530,10 @@ def login():
 
             return redirect(url_for("dashboard"))
 
-        flash("Invalid email or password. Account may be deactivated.")
+        flash(
+            "Invalid email or password. "
+            "Account may be deactivated."
+        )
 
     return render_template("login.html")
 
@@ -321,9 +592,13 @@ def dashboard():
 @admin_required
 def admin_dashboard():
 
-    stats = get_dashboard_stats(is_admin=True)
+    stats = get_dashboard_stats(
+        is_admin=True
+    )
 
-    recent_scans = get_history(is_admin=True)[:5]
+    recent_scans = get_history(
+        is_admin=True
+    )[:5]
 
     student_count = get_student_count()
 
@@ -345,8 +620,14 @@ def admin_management():
 
     if request.method == "POST":
 
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
+
+        password = request.form.get(
+            "password", ""
+        )
+
         confirm_password = request.form.get(
             "confirm_password", ""
         )
@@ -355,7 +636,9 @@ def admin_management():
             flash("Please enter a valid email address.")
             return redirect(url_for("admin_management"))
 
-        password_valid, password_message = validate_password(password)
+        password_valid, password_message = validate_password(
+            password
+        )
 
         if not password_valid:
             flash(password_message)
@@ -367,7 +650,9 @@ def admin_management():
 
         try:
 
-            password_hash = generate_password_hash(password)
+            password_hash = generate_password_hash(
+                password
+            )
 
             created = create_user(
                 email=email,
@@ -376,13 +661,23 @@ def admin_management():
             )
 
             if created:
-                flash("New admin account created successfully.")
+                flash(
+                    "New admin account created successfully."
+                )
             else:
-                flash("An account with this email already exists.")
+                flash(
+                    "An account with this email already exists."
+                )
 
         except Exception:
-            app.logger.exception("Admin account creation failed")
-            flash("Unable to create admin account. Please try again.")
+
+            app.logger.exception(
+                "Admin account creation failed"
+            )
+
+            flash(
+                "Unable to create admin account. Please try again."
+            )
 
         return redirect(url_for("admin_management"))
 
@@ -408,10 +703,14 @@ def update_admin_status(admin_id):
     current_user_id = session["user_id"]
 
     if admin_id == current_user_id:
-        flash("You cannot deactivate your own admin account.")
+        flash(
+            "You cannot deactivate your own admin account."
+        )
         return redirect(url_for("admin_management"))
 
-    action = request.form.get("action", "")
+    action = request.form.get(
+        "action", ""
+    )
 
     if action == "deactivate":
         new_status = False
@@ -425,11 +724,19 @@ def update_admin_status(admin_id):
 
     try:
 
-        success, message = set_admin_status(admin_id, new_status)
+        success, message = set_admin_status(
+            admin_id,
+            new_status
+        )
+
         flash(message)
 
     except Exception:
-        app.logger.exception("Admin status update failed")
+
+        app.logger.exception(
+            "Admin status update failed"
+        )
+
         flash("Unable to update admin status.")
 
     return redirect(url_for("admin_management"))
@@ -444,13 +751,17 @@ def update_admin_status(admin_id):
 def user_management():
 
     students = get_all_students()
+
     student_count = get_student_count()
 
     active_students = sum(
-        1 for student in students if student["is_active"]
+        1 for student in students
+        if student["is_active"]
     )
 
-    inactive_students = student_count - active_students
+    inactive_students = (
+        student_count - active_students
+    )
 
     return render_template(
         "user_management.html",
@@ -472,7 +783,9 @@ def user_management():
 @admin_required
 def update_student_status(student_id):
 
-    action = request.form.get("action", "")
+    action = request.form.get(
+        "action", ""
+    )
 
     if action == "deactivate":
         new_status = False
@@ -500,7 +813,11 @@ def update_student_status(student_id):
         flash(message)
 
     except Exception:
-        app.logger.exception("Student status update failed")
+
+        app.logger.exception(
+            "Student status update failed"
+        )
+
         flash("Unable to update student account.")
 
     return redirect(url_for("user_management"))
@@ -572,7 +889,9 @@ def analyze():
 
             return render_template(
                 "analyze.html",
-                error="Job description must be under 5000 characters."
+                error=(
+                    "Job description must be under 5000 characters."
+                )
             ), 400
 
         if email:
@@ -585,7 +904,9 @@ def analyze():
 
                 return render_template(
                     "analyze.html",
-                    error="Please enter a valid recruiter email address."
+                    error=(
+                        "Please enter a valid recruiter email address."
+                    )
                 ), 400
 
         if website:
@@ -593,11 +914,16 @@ def analyze():
             website_to_check = website
 
             if "://" not in website_to_check:
-                website_to_check = "https://" + website_to_check
+                website_to_check = (
+                    "https://" + website_to_check
+                )
 
             try:
 
-                parsed_url = urlparse(website_to_check)
+                parsed_url = urlparse(
+                    website_to_check
+                )
+
                 hostname = parsed_url.hostname
 
                 if (
@@ -606,7 +932,10 @@ def analyze():
                     or "." not in hostname
                     or hostname.startswith(".")
                     or hostname.endswith(".")
-                    or any(char.isspace() for char in website)
+                    or any(
+                        char.isspace()
+                        for char in website
+                    )
                     or parsed_url.username
                     or parsed_url.password
                     or len(hostname) > 253
@@ -626,14 +955,18 @@ def analyze():
 
                     return render_template(
                         "analyze.html",
-                        error="Please enter a valid company website."
+                        error=(
+                            "Please enter a valid company website."
+                        )
                     ), 400
 
             except ValueError:
 
                 return render_template(
                     "analyze.html",
-                    error="Please enter a valid company website."
+                    error=(
+                        "Please enter a valid company website."
+                    )
                 ), 400
 
         result = analyze_risk(
@@ -646,13 +979,17 @@ def analyze():
 
         final_score = result["score"]
         final_level = result["level"]
-        final_reasons = list(result["reasons"])
+        final_reasons = list(
+            result["reasons"]
+        )
 
         offer_warnings = []
         offer_text = ""
         offer_mismatches = []
 
-        uploaded_file = request.files.get("offer_letter")
+        uploaded_file = request.files.get(
+            "offer_letter"
+        )
 
         if uploaded_file and uploaded_file.filename:
 
@@ -674,7 +1011,8 @@ def analyze():
                 if file_header != b"%PDF-":
 
                     offer_warnings = [
-                        "Invalid PDF file. Please upload a genuine PDF."
+                        "Invalid PDF file. "
+                        "Please upload a genuine PDF."
                     ]
 
                 else:
@@ -688,11 +1026,16 @@ def analyze():
 
                     if offer_result["success"]:
 
-                        offer_warnings = offer_result["warnings"]
+                        offer_warnings = (
+                            offer_result["warnings"]
+                        )
+
                         offer_text = offer_result["text"]
 
-                        offer_mismatches = offer_result.get(
-                            "mismatches", []
+                        offer_mismatches = (
+                            offer_result.get(
+                                "mismatches", []
+                            )
                         )
 
                         if offer_mismatches:
@@ -704,8 +1047,13 @@ def analyze():
                                 )
                             )
 
-                            final_score = adjusted_result["score"]
-                            final_level = adjusted_result["level"]
+                            final_score = (
+                                adjusted_result["score"]
+                            )
+
+                            final_level = (
+                                adjusted_result["level"]
+                            )
 
                             final_reasons.extend(
                                 adjusted_result["reasons"]
@@ -713,7 +1061,9 @@ def analyze():
 
                     else:
 
-                        offer_warnings = offer_result["warnings"]
+                        offer_warnings = (
+                            offer_result["warnings"]
+                        )
 
         save_scan(
             company,
@@ -773,7 +1123,9 @@ def file_too_large(error):
 @app.errorhandler(500)
 def internal_server_error(error):
 
-    app.logger.exception("Unexpected server error")
+    app.logger.exception(
+        "Unexpected server error"
+    )
 
     return """
     <!DOCTYPE html>
@@ -816,9 +1168,13 @@ def history():
     user = get_current_user()
 
     if user["role"] == "admin":
-        records = get_history(is_admin=True)
+        records = get_history(
+            is_admin=True
+        )
     else:
-        records = get_history(user_id=user["id"])
+        records = get_history(
+            user_id=user["id"]
+        )
 
     return render_template(
         "history.html",

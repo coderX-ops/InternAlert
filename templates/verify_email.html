@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Email | InternAlert</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0b1220;
+            color: white;
+            padding: 20px;
+        }
+
+        .verification-card {
+            width: 100%;
+            max-width: 430px;
+            background: #111c2e;
+            border: 1px solid #26364f;
+            border-radius: 16px;
+            padding: 38px 32px;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo {
+            font-size: 27px;
+            font-weight: bold;
+            color: #60a5fa;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-size: 25px;
+            margin-bottom: 12px;
+        }
+
+        .description {
+            color: #aab8cc;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 25px;
+        }
+
+        .email {
+            color: #60a5fa;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0 18px;
+            background: #0b1220;
+            border: 1px solid #344761;
+            border-radius: 9px;
+            color: white;
+            font-size: 22px;
+            text-align: center;
+            letter-spacing: 9px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #60a5fa;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 9px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .resend-form {
+            margin-top: 20px;
+        }
+
+        .resend-form button {
+            background: transparent;
+            border: 1px solid #344761;
+            color: #60a5fa;
+        }
+
+        .resend-form button:hover {
+            background: #1b2a40;
+        }
+
+        .messages {
+            margin-bottom: 18px;
+            text-align: left;
+        }
+
+        .message {
+            padding: 11px;
+            margin-bottom: 8px;
+            background: #26364f;
+            border-radius: 7px;
+            color: #dbeafe;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .expiry {
+            margin-top: 18px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 22px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 13px;
+        }
+
+        .back-link:hover {
+            color: white;
+        }
+
+        @media (max-width: 480px) {
+            .verification-card {
+                padding: 30px 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="verification-card">
+
+        <div class="logo">InternAlert</div>
+
+        <h1>Verify Your Email</h1>
+
+        <p class="description">
+            We've sent a 6-digit verification code to
+            <br>
+            <span class="email">{{ email }}</span>
+            <br><br>
+            Enter the code below to activate your account.
+        </p>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="messages">
+                    {% for message in messages %}
+                        <div class="message">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('verify_email') }}">
+
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <input type="hidden" name="email" value="{{ email }}">
+
+            <input
+                type="text"
+                name="otp"
+                placeholder="000000"
+                maxlength="6"
+                minlength="6"
+                pattern="[0-9]{6}"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                required
+            >
+
+            <button type="submit">
+                Verify Email
+            </button>
+
+        </form>
+
+        <form
+            method="POST"
+            action="{{ url_for('resend_otp') }}"
+            class="resend-form"
+        >
+
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <input type="hidden" name="email" value="{{ email }}">
+
+            <button type="submit">
+                Resend Verification Code
+            </button>
+
+        </form>
+
+        <p class="expiry">
+            Your verification code expires in 10 minutes.
+        </p>
+
+        <a href="{{ url_for('register') }}" class="back-link">
+            Back to Registration
+        </a>
+
+    </div>
+
+</body>
+</html>

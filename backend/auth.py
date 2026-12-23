@@ -1,12 +1,33 @@
 
 import re
+import secrets
+import hashlib
+import hmac
+
+from datetime import datetime, timedelta, timezone
 
 from werkzeug.security import (
     generate_password_hash,
     check_password_hash
 )
 
-from database import create_user, get_user_by_email
+from database import (
+    create_user,
+    get_user_by_email,
+    save_pending_verification,
+    get_pending_verification,
+    increment_verification_attempts,
+    delete_pending_verification
+)
+
+
+# ==========================================
+# OTP SETTINGS
+# ==========================================
+
+OTP_EXPIRY_MINUTES = 10
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN_SECONDS = 60
 
 
 # ==========================================
@@ -50,41 +71,290 @@ def validate_password(password):
 
 
 # ==========================================
-# STUDENT REGISTRATION
+# OTP GENERATION
 # ==========================================
 
-def register_student(email, password):
+def generate_otp():
+
+    return f"{secrets.randbelow(1000000):06d}"
+
+
+# ==========================================
+# OTP HASHING
+# ==========================================
+
+def hash_otp(otp):
+
+    return hashlib.sha256(
+        otp.encode("utf-8")
+    ).hexdigest()
+
+
+# ==========================================
+# DATETIME HELPERS
+# ==========================================
+
+def current_utc_time():
+
+    return datetime.now(timezone.utc)
+
+
+def parse_datetime(value):
+
+    if isinstance(value, datetime):
+
+        parsed = value
+
+    else:
+
+        parsed = datetime.fromisoformat(str(value))
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+
+    return parsed.astimezone(timezone.utc)
+
+
+# ==========================================
+# PREPARE STUDENT REGISTRATION
+# ==========================================
+
+def prepare_student_registration(email, password):
 
     email = (email or "").strip().lower()
 
     if not validate_email(email):
-        return False, "Please enter a valid email address."
+
+        return False, "Please enter a valid email address.", None
 
     password_valid, password_message = validate_password(password)
 
     if not password_valid:
-        return False, password_message
+
+        return False, password_message, None
 
     try:
 
+        existing_user = get_user_by_email(email)
+
+        if existing_user:
+
+            return (
+                False,
+                "An account with this email already exists.",
+                None
+            )
+
         password_hash = generate_password_hash(password)
+
+        otp = generate_otp()
+
+        now = current_utc_time()
+
+        expires_at = (
+            now + timedelta(minutes=OTP_EXPIRY_MINUTES)
+        ).isoformat()
+
+        data = {
+            "email": email,
+            "password_hash": password_hash,
+            "otp": otp,
+            "otp_hash": hash_otp(otp),
+            "expires_at": expires_at,
+            "last_sent_at": now.isoformat()
+        }
+
+        return True, "Registration details validated.", data
+
+    except Exception:
+
+        return (
+            False,
+            "Unable to start registration. Please try again.",
+            None
+        )
+
+
+# ==========================================
+# SAVE PENDING STUDENT REGISTRATION
+# ==========================================
+
+def save_student_registration(data):
+
+    try:
+
+        return save_pending_verification(
+            email=data["email"],
+            password_hash=data["password_hash"],
+            otp_hash=data["otp_hash"],
+            expires_at=data["expires_at"],
+            last_sent_at=data["last_sent_at"]
+        )
+
+    except Exception:
+
+        return False
+
+
+# ==========================================
+# PREPARE RESEND OTP
+# ==========================================
+
+def prepare_resend_otp(email):
+
+    email = (email or "").strip().lower()
+
+    if not validate_email(email):
+
+        return False, "Invalid email address.", None
+
+    try:
+
+        pending = get_pending_verification(email)
+
+        if not pending:
+
+            return (
+                False,
+                "No pending registration found. Please register again.",
+                None
+            )
+
+        now = current_utc_time()
+
+        last_sent = parse_datetime(
+            pending["last_sent_at"]
+        )
+
+        elapsed = (now - last_sent).total_seconds()
+
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+
+            remaining = int(
+                OTP_RESEND_COOLDOWN_SECONDS - elapsed
+            ) + 1
+
+            return (
+                False,
+                f"Please wait {remaining} seconds before requesting another OTP.",
+                None
+            )
+
+        otp = generate_otp()
+
+        data = {
+            "email": email,
+            "password_hash": pending["password_hash"],
+            "otp": otp,
+            "otp_hash": hash_otp(otp),
+            "expires_at": (
+                now + timedelta(minutes=OTP_EXPIRY_MINUTES)
+            ).isoformat(),
+            "last_sent_at": now.isoformat()
+        }
+
+        return True, "New OTP prepared.", data
+
+    except Exception:
+
+        return (
+            False,
+            "Unable to resend OTP. Please try again.",
+            None
+        )
+
+
+# ==========================================
+# VERIFY STUDENT EMAIL
+# ==========================================
+
+def verify_student_email(email, otp):
+
+    email = (email or "").strip().lower()
+    otp = (otp or "").strip()
+
+    if not validate_email(email):
+
+        return False, "Invalid email address."
+
+    if not re.fullmatch(r"[0-9]{6}", otp):
+
+        return False, "Please enter a valid 6-digit OTP."
+
+    try:
+
+        pending = get_pending_verification(email)
+
+        if not pending:
+
+            return (
+                False,
+                "No pending registration found. Please register again."
+            )
+
+        if pending["attempts"] >= OTP_MAX_ATTEMPTS:
+
+            delete_pending_verification(email)
+
+            return (
+                False,
+                "Too many incorrect attempts. Please register again."
+            )
+
+        expires_at = parse_datetime(
+            pending["expires_at"]
+        )
+
+        if current_utc_time() > expires_at:
+
+            delete_pending_verification(email)
+
+            return (
+                False,
+                "Your OTP has expired. Please register again."
+            )
+
+        stored_hash = pending["otp_hash"]
+        entered_hash = hash_otp(otp)
+
+        if not hmac.compare_digest(
+            stored_hash,
+            entered_hash
+        ):
+
+            increment_verification_attempts(email)
+
+            return (
+                False,
+                "Incorrect OTP. Please check your email and try again."
+            )
 
         created = create_user(
             email=email,
-            password_hash=password_hash,
-            role="student"
+            password_hash=pending["password_hash"],
+            role="student",
+            is_verified=True
         )
 
         if not created:
-            return False, "An account with this email already exists."
 
-        return True, "Registration successful."
+            delete_pending_verification(email)
 
-    except Exception as error:
+            return (
+                False,
+                "An account with this email already exists."
+            )
 
-        print("REGISTRATION ERROR:", type(error).__name__, str(error))
+        delete_pending_verification(email)
 
-        return False, "Registration failed. Please try again."
+        return True, "Email verified. Your account has been created successfully."
+
+    except Exception:
+
+        return (
+            False,
+            "Verification failed. Please try again."
+        )
 
 
 # ==========================================
@@ -128,8 +398,6 @@ def authenticate_user(email, password):
             "role": user["role"]
         }
 
-    except Exception as error:
-
-        print("LOGIN ERROR:", type(error).__name__, str(error))
+    except Exception:
 
         return None

@@ -107,7 +107,8 @@ def init_db():
                         role TEXT NOT NULL DEFAULT 'student'
                             CHECK (role IN ('student', 'admin')),
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        is_active BOOLEAN NOT NULL DEFAULT TRUE
+                        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                        is_verified BOOLEAN NOT NULL DEFAULT TRUE
                     )
                 """)
 
@@ -120,6 +121,12 @@ def init_db():
                 execute_query(conn, """
                     ALTER TABLE users
                     ADD COLUMN IF NOT EXISTS is_active BOOLEAN
+                    NOT NULL DEFAULT TRUE
+                """)
+
+                execute_query(conn, """
+                    ALTER TABLE users
+                    ADD COLUMN IF NOT EXISTS is_verified BOOLEAN
                     NOT NULL DEFAULT TRUE
                 """)
 
@@ -147,7 +154,8 @@ def init_db():
                         role TEXT NOT NULL DEFAULT 'student'
                             CHECK (role IN ('student', 'admin')),
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        is_active INTEGER NOT NULL DEFAULT 1
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        is_verified INTEGER NOT NULL DEFAULT 1
                     )
                 """)
 
@@ -182,6 +190,26 @@ def init_db():
                         ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1
                     """)
 
+                if "is_verified" not in user_column_names:
+                    execute_query(conn, """
+                        ALTER TABLE users
+                        ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 1
+                    """)
+
+            # Pending email verification table.
+            # OTP values are stored as hashes, not plain text.
+
+            execute_query(conn, """
+                CREATE TABLE IF NOT EXISTS email_verifications (
+                    email TEXT PRIMARY KEY,
+                    password_hash TEXT NOT NULL,
+                    otp_hash TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    last_sent_at TEXT NOT NULL
+                )
+            """)
+
         print("InternAlert database initialized successfully.")
 
     except Exception as error:
@@ -193,7 +221,12 @@ def init_db():
 # CREATE USER ACCOUNT
 # ==========================================
 
-def create_user(email, password_hash, role="student"):
+def create_user(
+    email,
+    password_hash,
+    role="student",
+    is_verified=True
+):
 
     email = email.strip().lower()
 
@@ -214,14 +247,16 @@ def create_user(email, password_hash, role="student"):
                     email,
                     password_hash,
                     role,
-                    is_active
+                    is_active,
+                    is_verified
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?)
             """, (
                 email,
                 password_hash,
                 role,
-                True
+                True,
+                is_verified
             ))
 
         return True
@@ -251,7 +286,8 @@ def get_user_by_email(email):
                 password_hash,
                 role,
                 created_at,
-                is_active
+                is_active,
+                is_verified
             FROM users
             WHERE email = ?
             """,
@@ -275,7 +311,8 @@ def get_user_by_id(user_id):
                 email,
                 role,
                 created_at,
-                is_active
+                is_active,
+                is_verified
             FROM users
             WHERE id = ?
             """,
@@ -521,6 +558,103 @@ def set_student_status(student_id, is_active):
 
 
 # ==========================================
+# PENDING EMAIL VERIFICATION
+# ==========================================
+
+def save_pending_verification(
+    email,
+    password_hash,
+    otp_hash,
+    expires_at,
+    last_sent_at
+):
+
+    email = email.strip().lower()
+
+    if not email or len(email) > 254:
+        raise ValueError("Invalid email address.")
+
+    if not password_hash or not otp_hash:
+        raise ValueError("Verification data cannot be empty.")
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            INSERT INTO email_verifications (
+                email,
+                password_hash,
+                otp_hash,
+                expires_at,
+                attempts,
+                last_sent_at
+            )
+            VALUES (?, ?, ?, ?, 0, ?)
+            ON CONFLICT (email) DO UPDATE SET
+                password_hash = excluded.password_hash,
+                otp_hash = excluded.otp_hash,
+                expires_at = excluded.expires_at,
+                attempts = 0,
+                last_sent_at = excluded.last_sent_at
+        """, (
+            email,
+            password_hash,
+            otp_hash,
+            expires_at,
+            last_sent_at
+        ))
+
+    return True
+
+
+def get_pending_verification(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        row = execute_query(conn, """
+            SELECT
+                email,
+                password_hash,
+                otp_hash,
+                expires_at,
+                attempts,
+                last_sent_at
+            FROM email_verifications
+            WHERE email = ?
+        """, (email,)).fetchone()
+
+        return dict(row) if row else None
+
+
+def increment_verification_attempts(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            UPDATE email_verifications
+            SET attempts = attempts + 1
+            WHERE email = ?
+        """, (email,))
+
+
+def delete_pending_verification(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            DELETE FROM email_verifications
+            WHERE email = ?
+        """, (email,))
+
+    return True
+
+
+# ==========================================
 # SAVE INTERNSHIP SCAN
 # ==========================================
 
@@ -714,3 +848,10 @@ def get_dashboard_stats(user_id=None, is_admin=False):
     except Exception as error:
         print("Error retrieving dashboard statistics:", error)
         raise
+
+
+# ==========================================
+# INITIALIZE DATABASE ON IMPORT
+# ==========================================
+
+init_db()
