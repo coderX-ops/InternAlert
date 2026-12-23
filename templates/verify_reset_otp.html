@@ -1,0 +1,227 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify OTP | InternAlert</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0b1220;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 430px;
+            background: #111c30;
+            padding: 40px 32px;
+            border-radius: 14px;
+            border: 1px solid #24344d;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo {
+            text-align: center;
+            font-size: 27px;
+            font-weight: bold;
+            color: #38a5ff;
+            margin-bottom: 28px;
+        }
+
+        h2 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        .description {
+            color: #aab8cc;
+            text-align: center;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 9px;
+            font-size: 14px;
+            color: #dbeafe;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            background: #0b1220;
+            border: 1px solid #34445e;
+            border-radius: 7px;
+            color: white;
+            font-size: 22px;
+            letter-spacing: 8px;
+            text-align: center;
+            outline: none;
+            margin-bottom: 20px;
+        }
+
+        input:focus {
+            border-color: #1689e8;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            background: #1689e8;
+            border: none;
+            border-radius: 7px;
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: #0875cf;
+        }
+
+        .resend {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .resend button {
+            background: transparent;
+            color: #38a5ff;
+            padding: 8px;
+            font-size: 14px;
+        }
+
+        .resend button:hover {
+            text-decoration: underline;
+            background: transparent;
+        }
+
+        .back {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 14px;
+        }
+
+        a {
+            color: #38a5ff;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .messages {
+            margin-bottom: 18px;
+        }
+
+        .message {
+            background: #26364e;
+            border: 1px solid #3b506e;
+            padding: 11px;
+            border-radius: 6px;
+            color: #dbeafe;
+            font-size: 13px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="logo">InternAlert</div>
+
+        <h2>Verify Your Email</h2>
+
+        <p class="description">
+            Enter the 6-digit verification code sent to
+            your registered email address.
+        </p>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="messages">
+                    {% for message in messages %}
+                        <div class="message">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('verify_reset_otp') }}">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <label for="otp">6-Digit OTP</label>
+
+            <input
+                type="text"
+                id="otp"
+                name="otp"
+                placeholder="000000"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                minlength="6"
+                maxlength="6"
+                autocomplete="one-time-code"
+                required
+            >
+
+            <button type="submit">
+                Verify OTP
+            </button>
+
+        </form>
+
+        <div class="resend">
+            <form method="POST" action="{{ url_for('resend_reset_otp') }}">
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <button type="submit">
+                    Resend Verification Code
+                </button>
+
+            </form>
+        </div>
+
+        <div class="back">
+            <a href="{{ url_for('login') }}">
+                ← Back to Login
+            </a>
+        </div>
+
+    </div>
+
+</body>
+</html>

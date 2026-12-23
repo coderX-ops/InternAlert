@@ -196,13 +196,28 @@ def init_db():
                         ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 1
                     """)
 
-            # Pending email verification table.
-            # OTP values are stored as hashes, not plain text.
+            # ==================================
+            # REGISTRATION EMAIL VERIFICATION
+            # ==================================
 
             execute_query(conn, """
                 CREATE TABLE IF NOT EXISTS email_verifications (
                     email TEXT PRIMARY KEY,
                     password_hash TEXT NOT NULL,
+                    otp_hash TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    last_sent_at TEXT NOT NULL
+                )
+            """)
+
+            # ==================================
+            # PASSWORD RESET VERIFICATION
+            # ==================================
+
+            execute_query(conn, """
+                CREATE TABLE IF NOT EXISTS password_resets (
+                    email TEXT PRIMARY KEY,
                     otp_hash TEXT NOT NULL,
                     expires_at TEXT NOT NULL,
                     attempts INTEGER NOT NULL DEFAULT 0,
@@ -652,6 +667,135 @@ def delete_pending_verification(email):
         """, (email,))
 
     return True
+
+
+# ==========================================
+# SAVE PASSWORD RESET OTP
+# ==========================================
+
+def save_password_reset(
+    email,
+    otp_hash,
+    expires_at,
+    last_sent_at
+):
+
+    email = (email or "").strip().lower()
+
+    if not email or len(email) > 254:
+        raise ValueError("Invalid email address.")
+
+    if not otp_hash:
+        raise ValueError("OTP hash cannot be empty.")
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            INSERT INTO password_resets (
+                email,
+                otp_hash,
+                expires_at,
+                attempts,
+                last_sent_at
+            )
+            VALUES (?, ?, ?, 0, ?)
+            ON CONFLICT (email) DO UPDATE SET
+                otp_hash = excluded.otp_hash,
+                expires_at = excluded.expires_at,
+                attempts = 0,
+                last_sent_at = excluded.last_sent_at
+        """, (
+            email,
+            otp_hash,
+            expires_at,
+            last_sent_at
+        ))
+
+    return True
+
+
+# ==========================================
+# GET PASSWORD RESET OTP
+# ==========================================
+
+def get_password_reset(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        row = execute_query(conn, """
+            SELECT
+                email,
+                otp_hash,
+                expires_at,
+                attempts,
+                last_sent_at
+            FROM password_resets
+            WHERE email = ?
+        """, (email,)).fetchone()
+
+        return dict(row) if row else None
+
+
+# ==========================================
+# INCREMENT PASSWORD RESET ATTEMPTS
+# ==========================================
+
+def increment_password_reset_attempts(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            UPDATE password_resets
+            SET attempts = attempts + 1
+            WHERE email = ?
+        """, (email,))
+
+
+# ==========================================
+# DELETE PASSWORD RESET OTP
+# ==========================================
+
+def delete_password_reset(email):
+
+    email = (email or "").strip().lower()
+
+    with get_connection() as conn:
+
+        execute_query(conn, """
+            DELETE FROM password_resets
+            WHERE email = ?
+        """, (email,))
+
+    return True
+
+
+# ==========================================
+# UPDATE USER PASSWORD
+# ==========================================
+
+def update_user_password(email, password_hash):
+
+    email = (email or "").strip().lower()
+
+    if not email or not password_hash:
+        raise ValueError("Email and password hash are required.")
+
+    with get_connection() as conn:
+
+        cursor = execute_query(conn, """
+            UPDATE users
+            SET password_hash = ?
+            WHERE email = ?
+        """, (
+            password_hash,
+            email
+        ))
+
+        return cursor.rowcount > 0
 
 
 # ==========================================

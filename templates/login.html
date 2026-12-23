@@ -101,6 +101,23 @@
             font-size: 14px;
         }
 
+        .forgot-password {
+            text-align: right;
+            margin-top: -10px;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+
+        .forgot-password a {
+            color: #1689e8;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .forgot-password a:hover {
+            text-decoration: underline;
+        }
+
         .register-link {
             text-align: center;
             margin-top: 22px;
@@ -171,6 +188,12 @@
                 autocomplete="current-password"
                 required
             >
+
+            <div class="forgot-password">
+                <a href="{{ url_for('forgot_password') }}">
+                    Forgot Password?
+                </a>
+            </div>
 
             <button type="submit">
                 Login

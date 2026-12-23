@@ -17,7 +17,13 @@ from database import (
     save_pending_verification,
     get_pending_verification,
     increment_verification_attempts,
-    delete_pending_verification
+    delete_pending_verification,
+
+    save_password_reset,
+    get_password_reset,
+    increment_password_reset_attempts,
+    delete_password_reset,
+    update_user_password
 )
 
 
@@ -28,6 +34,8 @@ from database import (
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN_SECONDS = 60
+
+PASSWORD_RESET_SESSION_MINUTES = 10
 
 
 # ==========================================
@@ -355,6 +363,302 @@ def verify_student_email(email, otp):
             False,
             "Verification failed. Please try again."
         )
+
+
+# ==========================================
+# PREPARE PASSWORD RESET
+# ==========================================
+
+def prepare_password_reset(email):
+
+    email = (email or "").strip().lower()
+
+    if not validate_email(email):
+
+        return False, "If an active, verified account exists for that email, a verification code will be sent.", None
+
+    try:
+
+        user = get_user_by_email(email)
+
+        # Do not disclose whether an account exists.
+
+        if (
+            not user
+            or not user["is_active"]
+            or not user["is_verified"]
+        ):
+
+            return (
+                True,
+                "If an active, verified account exists for that email, a verification code will be sent.",
+                None
+            )
+
+        now = current_utc_time()
+
+        existing_reset = get_password_reset(email)
+
+        if existing_reset:
+
+            last_sent = parse_datetime(
+                existing_reset["last_sent_at"]
+            )
+
+            elapsed = (now - last_sent).total_seconds()
+
+            if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+
+                return (
+                    True,
+                    "If an active, verified account exists for that email, a verification code will be sent.",
+                    None
+                )
+
+        otp = generate_otp()
+
+        otp_hash = hash_otp(otp)
+
+        expires_at = (
+            now + timedelta(minutes=OTP_EXPIRY_MINUTES)
+        ).isoformat()
+
+        last_sent_at = now.isoformat()
+
+        save_password_reset(
+            email=email,
+            otp_hash=otp_hash,
+            expires_at=expires_at,
+            last_sent_at=last_sent_at
+        )
+
+        data = {
+            "email": email,
+            "otp": otp
+        }
+
+        return (
+            True,
+            "If an active, verified account exists for that email, a verification code will be sent.",
+            data
+        )
+
+    except Exception:
+
+        return (
+            False,
+            "Unable to process your request. Please try again.",
+            None
+        )
+
+
+# ==========================================
+# PREPARE PASSWORD RESET OTP RESEND
+# ==========================================
+
+def prepare_password_reset_resend(email):
+
+    email = (email or "").strip().lower()
+
+    generic_message = (
+        "If an active, verified account exists for that email, "
+        "a verification code will be sent."
+    )
+
+    if not validate_email(email):
+
+        return True, generic_message, None
+
+    try:
+
+        user = get_user_by_email(email)
+
+        if (
+            not user
+            or not user["is_active"]
+            or not user["is_verified"]
+        ):
+
+            return True, generic_message, None
+
+        pending = get_password_reset(email)
+
+        if not pending:
+
+            return True, generic_message, None
+
+        now = current_utc_time()
+
+        last_sent = parse_datetime(
+            pending["last_sent_at"]
+        )
+
+        elapsed = (now - last_sent).total_seconds()
+
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+
+            return True, generic_message, None
+
+        otp = generate_otp()
+
+        save_password_reset(
+            email=email,
+            otp_hash=hash_otp(otp),
+            expires_at=(
+                now + timedelta(minutes=OTP_EXPIRY_MINUTES)
+            ).isoformat(),
+            last_sent_at=now.isoformat()
+        )
+
+        return (
+            True,
+            generic_message,
+            {
+                "email": email,
+                "otp": otp
+            }
+        )
+
+    except Exception:
+
+        return False, "Unable to process your request.", None
+
+
+# ==========================================
+# VERIFY PASSWORD RESET OTP
+# ==========================================
+
+def verify_password_reset_otp(email, otp):
+
+    email = (email or "").strip().lower()
+    otp = (otp or "").strip()
+
+    if not validate_email(email):
+
+        return False, "Invalid email address."
+
+    if not re.fullmatch(r"[0-9]{6}", otp):
+
+        return False, "Please enter a valid 6-digit OTP."
+
+    try:
+
+        user = get_user_by_email(email)
+
+        if (
+            not user
+            or not user["is_active"]
+            or not user["is_verified"]
+        ):
+
+            return False, "Invalid or expired verification code."
+
+        pending = get_password_reset(email)
+
+        if not pending:
+
+            return False, "Invalid or expired verification code."
+
+        if pending["attempts"] >= OTP_MAX_ATTEMPTS:
+
+            delete_password_reset(email)
+
+            return False, "Too many incorrect attempts. Please request a new code."
+
+        expires_at = parse_datetime(
+            pending["expires_at"]
+        )
+
+        if current_utc_time() > expires_at:
+
+            delete_password_reset(email)
+
+            return False, "Your verification code has expired. Please request a new one."
+
+        entered_hash = hash_otp(otp)
+
+        if not hmac.compare_digest(
+            pending["otp_hash"],
+            entered_hash
+        ):
+
+            increment_password_reset_attempts(email)
+
+            return False, "Incorrect verification code. Please try again."
+
+        return True, "Email verified successfully."
+
+    except Exception:
+
+        return False, "Unable to verify the code. Please try again."
+
+
+# ==========================================
+# RESET USER PASSWORD
+# ==========================================
+
+def reset_user_password(email, new_password):
+
+    email = (email or "").strip().lower()
+
+    if not validate_email(email):
+
+        return False, "Invalid email address."
+
+    password_valid, password_message = validate_password(
+        new_password
+    )
+
+    if not password_valid:
+
+        return False, password_message
+
+    try:
+
+        user = get_user_by_email(email)
+
+        if (
+            not user
+            or not user["is_active"]
+            or not user["is_verified"]
+        ):
+
+            return False, "Unable to reset the password. Please try again."
+
+        pending = get_password_reset(email)
+
+        if not pending:
+
+            return False, "Password reset session has expired. Please start again."
+
+        if current_utc_time() > parse_datetime(
+            pending["expires_at"]
+        ):
+
+            delete_password_reset(email)
+
+            return False, "Password reset session has expired. Please start again."
+
+        password_hash = generate_password_hash(
+            new_password
+        )
+
+        updated = update_user_password(
+            email,
+            password_hash
+        )
+
+        if not updated:
+
+            return False, "Unable to update your password. Please try again."
+
+        delete_password_reset(email)
+
+        return True, "Your password has been reset successfully."
+
+    except Exception:
+
+        return False, "Unable to reset your password. Please try again."
 
 
 # ==========================================

@@ -2,13 +2,12 @@
 import os
 import re
 import smtplib
-import traceback
 import ssl
 
 from email.message import EmailMessage
 from urllib.parse import urlparse
 from functools import wraps
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 
 from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
@@ -37,13 +36,15 @@ from database import (
     get_history,
     get_dashboard_stats,
     get_user_by_id,
+    get_user_by_email,
     get_all_admins,
     create_user,
     set_admin_status,
     get_all_students,
     get_student_by_id,
     get_student_count,
-    set_student_status
+    set_student_status,
+    get_password_reset
 )
 
 from offer_analyzer import analyze_offer_letter
@@ -55,7 +56,11 @@ from auth import (
     prepare_student_registration,
     save_student_registration,
     prepare_resend_otp,
-    verify_student_email
+    verify_student_email,
+    prepare_password_reset,
+    prepare_password_reset_resend,
+    verify_password_reset_otp,
+    reset_user_password
 )
 
 
@@ -105,9 +110,8 @@ init_db()
 
 
 # ==========================================
-# SEND OTP EMAIL
+# SEND REGISTRATION OTP EMAIL
 # ==========================================
-
 
 def send_otp_email(recipient, otp):
 
@@ -150,7 +154,6 @@ InternAlert Team
 """
     )
 
-    # Gmail SMTP using SSL on port 465.
     context = ssl.create_default_context()
 
     with smtplib.SMTP_SSL(
@@ -160,12 +163,119 @@ InternAlert Team
         timeout=30
     ) as smtp:
 
-        smtp.login(
-            mail_username,
-            mail_password
+        smtp.login(mail_username, mail_password)
+        smtp.send_message(message)
+
+
+# ==========================================
+# SEND PASSWORD RESET OTP EMAIL
+# ==========================================
+
+def send_password_reset_email(recipient, otp):
+
+    mail_username = os.environ.get(
+        "MAIL_USERNAME", ""
+    ).strip()
+
+    mail_password = os.environ.get(
+        "MAIL_APP_PASSWORD", ""
+    ).replace(" ", "").strip()
+
+    if not mail_username or not mail_password:
+        raise RuntimeError(
+            "Email configuration is missing."
         )
 
+    message = EmailMessage()
+
+    message["Subject"] = "InternAlert Password Reset Code"
+    message["From"] = mail_username
+    message["To"] = recipient
+
+    message.set_content(
+        f"""
+Hello,
+
+We received a request to reset your InternAlert password.
+
+Your password reset verification code is:
+
+{otp}
+
+This code will expire in 10 minutes.
+
+You have a maximum of 5 attempts to enter the correct code.
+
+If you did not request a password reset, please ignore this email.
+Your existing password will remain unchanged.
+
+Regards,
+InternAlert Team
+"""
+    )
+
+    context = ssl.create_default_context()
+
+    with smtplib.SMTP_SSL(
+        "smtp.gmail.com",
+        465,
+        context=context,
+        timeout=30
+    ) as smtp:
+
+        smtp.login(mail_username, mail_password)
         smtp.send_message(message)
+
+
+# ==========================================
+# PASSWORD RESET SESSION HELPERS
+# ==========================================
+
+def clear_password_reset_session():
+
+    session.pop("password_reset_email", None)
+    session.pop("password_reset_verified_at", None)
+
+
+def password_reset_session_is_verified():
+
+    email = session.get("password_reset_email")
+    verified_at = session.get("password_reset_verified_at")
+
+    if not email or not verified_at:
+        return False
+
+    try:
+
+        verified_time = datetime.fromisoformat(
+            verified_at
+        )
+
+        if verified_time.tzinfo is None:
+            verified_time = verified_time.replace(
+                tzinfo=timezone.utc
+            )
+
+        elapsed = (
+            datetime.now(timezone.utc) - verified_time
+        ).total_seconds()
+
+        if elapsed > 600 or elapsed < 0:
+            clear_password_reset_session()
+            return False
+
+        pending = get_password_reset(email)
+
+        if not pending:
+            clear_password_reset_session()
+            return False
+
+        return True
+
+    except Exception:
+
+        clear_password_reset_session()
+        return False
 
 
 # ==========================================
@@ -267,7 +377,6 @@ def home():
     return render_template("index.html")
 
 
-
 # ==========================================
 # STUDENT REGISTRATION
 # ==========================================
@@ -330,31 +439,10 @@ def register():
                 )
             )
 
-        except Exception as error:
+        except Exception:
 
-            print(
-                "\n========== EMAIL SENDING ERROR ==========",
-                flush=True
-            )
-
-            print(
-                "Error type:",
-                type(error).__name__,
-                flush=True
-            )
-
-            print(
-                "Error message:",
-                str(error),
-                flush=True
-            )
-
-            import traceback
-            traceback.print_exc()
-
-            print(
-                "=========================================\n",
-                flush=True
+            app.logger.exception(
+                "Registration email delivery failed"
             )
 
             flash(
@@ -363,8 +451,6 @@ def register():
             )
 
     return render_template("register.html")
-
-
 
 
 # ==========================================
@@ -412,7 +498,7 @@ def verify_email():
 
 
 # ==========================================
-# RESEND VERIFICATION OTP
+# RESEND REGISTRATION VERIFICATION OTP
 # ==========================================
 
 @app.route("/resend-otp", methods=["POST"])
@@ -439,13 +525,11 @@ def resend_otp():
 
     try:
 
-        # Send the new OTP first.
         send_otp_email(
             data["email"],
             data["otp"]
         )
 
-        # Replace the previous pending OTP after sending.
         saved = save_student_registration(data)
 
         if not saved:
@@ -478,6 +562,223 @@ def resend_otp():
             email=email
         )
     )
+
+
+# ==========================================
+# FORGOT PASSWORD
+# ==========================================
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+
+    if request.method == "POST":
+
+        email = (
+            request.form.get("email", "")
+            .strip()
+            .lower()
+        )
+
+        # Clear only the previous password-reset flow.
+        clear_password_reset_session()
+
+        success, message, data = prepare_password_reset(
+            email
+        )
+
+        if not success:
+
+            flash(message)
+            return render_template("forgot_password.html")
+
+        if data:
+
+            try:
+
+                send_password_reset_email(
+                    data["email"],
+                    data["otp"]
+                )
+
+            except Exception:
+
+                app.logger.exception(
+                    "Password reset email delivery failed"
+                )
+
+                # Keep the response generic.
+                flash(
+                    "If an active, verified account exists for that email, "
+                    "a verification code will be sent."
+                )
+
+                return render_template("forgot_password.html")
+
+        # Store the email even when no account exists.
+        # This prevents the page response from revealing account existence.
+        session["password_reset_email"] = email
+
+        flash(message)
+
+        return redirect(
+            url_for("verify_reset_otp")
+        )
+
+    return render_template("forgot_password.html")
+
+
+# ==========================================
+# VERIFY PASSWORD RESET OTP
+# ==========================================
+
+@app.route("/verify-reset-otp", methods=["GET", "POST"])
+def verify_reset_otp():
+
+    email = session.get("password_reset_email")
+
+    if not email:
+        flash("Please start the password reset process again.")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+
+        otp = request.form.get(
+            "otp", ""
+        ).strip()
+
+        success, message = verify_password_reset_otp(
+            email,
+            otp
+        )
+
+        if success:
+
+            session["password_reset_verified_at"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
+
+            return redirect(
+                url_for("reset_password")
+            )
+
+        flash(message)
+
+    return render_template(
+        "verify_reset_otp.html",
+        email=email
+    )
+
+
+# ==========================================
+# RESEND PASSWORD RESET OTP
+# ==========================================
+
+@app.route("/resend-reset-otp", methods=["POST"])
+def resend_reset_otp():
+
+    email = session.get("password_reset_email")
+
+    if not email:
+        flash("Please start the password reset process again.")
+        return redirect(url_for("forgot_password"))
+
+    # A new OTP invalidates any earlier verified state.
+    session.pop("password_reset_verified_at", None)
+
+    success, message, data = prepare_password_reset_resend(
+        email
+    )
+
+    if not success:
+
+        flash(
+            "If an active, verified account exists for that email, "
+            "a verification code will be sent."
+        )
+
+        return redirect(url_for("verify_reset_otp"))
+
+    if data:
+
+        try:
+
+            send_password_reset_email(
+                data["email"],
+                data["otp"]
+            )
+
+        except Exception:
+
+            app.logger.exception(
+                "Password reset OTP resend failed"
+            )
+
+    flash(
+        "If an active, verified account exists for that email, "
+        "a verification code will be sent."
+    )
+
+    return redirect(
+        url_for("verify_reset_otp")
+    )
+
+
+# ==========================================
+# RESET PASSWORD
+# ==========================================
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+
+    if not password_reset_session_is_verified():
+
+        flash(
+            "Please verify your email before resetting your password."
+        )
+
+        return redirect(
+            url_for("forgot_password")
+        )
+
+    email = session.get("password_reset_email")
+
+    if request.method == "POST":
+
+        new_password = request.form.get(
+            "password", ""
+        )
+
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if new_password != confirm_password:
+
+            flash("Passwords do not match.")
+
+            return render_template("reset_password.html")
+
+        success, message = reset_user_password(
+            email,
+            new_password
+        )
+
+        if success:
+
+            clear_password_reset_session()
+
+            flash(
+                "Your password has been reset successfully. "
+                "Please login using your new password."
+            )
+
+            return redirect(
+                url_for("login")
+            )
+
+        flash(message)
+
+    return render_template("reset_password.html")
 
 
 # ==========================================
