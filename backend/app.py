@@ -65,8 +65,14 @@ app.config["SECRET_KEY"] = (
     or "internalert-local-development-key"
 )
 
+# Maximum total request size: 5 MB.
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
-app.config["MAX_FORM_MEMORY_SIZE"] = 64 * 1024
+
+# Allow form fields up to 1 MB.
+# This avoids an unnecessarily restrictive multipart form limit.
+app.config["MAX_FORM_MEMORY_SIZE"] = 1 * 1024 * 1024
+
+# Maximum number of multipart form fields.
 app.config["MAX_FORM_PARTS"] = 20
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -480,7 +486,6 @@ def update_student_status(student_id):
 
     try:
 
-        # Verify that the account is a student.
         student = get_student_by_id(student_id)
 
         if not student:
@@ -746,11 +751,17 @@ def analyze():
 @app.errorhandler(413)
 def file_too_large(error):
 
+    app.logger.warning(
+        "Request rejected with HTTP 413. Content-Length: %s bytes",
+        request.content_length
+    )
+
     return render_template(
         "analyze.html",
         error=(
-            "File is too large. "
-            "Please upload a PDF smaller than 5 MB."
+            "The submitted request exceeded a server upload limit. "
+            "Please try again with a smaller file. "
+            "If this continues with a small PDF, contact the administrator."
         )
     ), 413
 
